@@ -381,10 +381,11 @@ body.night #reader { background: #000; }
 body.night .page { background: #000; }
 body.night .page canvas { filter: invert(.88) hue-rotate(180deg); }
 
-/* Phone lying sideways: the bars move to the sides, so the two pages get the full height.
-   Right side: the prayer and the previous-page arrow. Left side: the page number and the next-page arrow. */
-@media (orientation: landscape) and (max-height: 560px) {
-  #reader { display: grid; grid-template-columns: 118px 1fr 104px; grid-template-rows: auto 1fr auto; background: var(--card2); }
+/* Phone or tablet lying sideways (the same rule as two pages side by side, reader.js twoUp): the bars move to the
+   sides, so the two pages get the full height. Right side: the prayer and the previous-page arrow. Left side: the
+   page number and the next-page arrow. On a tablet the side bars are a little wider. */
+@media (orientation: landscape) and (min-width: 560px) {
+  #reader { --side-r: clamp(118px, 11vw, 168px); --side-l: clamp(104px, 9.5vw, 150px); display: grid; grid-template-columns: var(--side-r) 1fr var(--side-l); grid-template-rows: auto 1fr auto; background: var(--card2); }
   .rbar { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; gap: 4px; padding: max(6px, env(safe-area-inset-top)) 6px 8px; padding-inline-start: max(6px, env(safe-area-inset-right)); border-radius: 0 0 0 26px; }
   .rbar .rtitle { order: -1; padding: 4px 2px; }
   .rtitle b, .rtitle span { white-space: normal; }
@@ -398,7 +399,12 @@ body.night .page canvas { filter: invert(.88) hue-rotate(180deg); }
   .rplace { grid-column: 3; grid-row: 1 / 3; align-self: start; padding: 12px 6px; }
   .prog { width: 80px; }
   #r-next { grid-column: 3; grid-row: 3; margin: 6px; width: auto; min-height: 52px; }
-  .rpanel { top: 0; inset-inline-start: 118px; }
+  .rpanel { top: 0; inset-inline-start: var(--side-r); }
   body.night .rpages { background: #000; }
 }
-@media (orientation: landscape) and (max-height: 560px) {html.dark .rpages { background: #0a0f1a; } }
+@media (orientation: landscape) and (min-width: 560px) {html.dark .rpages { background: #0a0f1a; } }
+@media (orientation: landscape) and (min-width: 560px) and (min-height: 600px) {
+  .rbar .icon { height: 44px; }
+  .rnotes div { font-size: .9rem; padding: 7px 10px; }
+  #r-prev, #r-next { min-height: 64px; }
+}
