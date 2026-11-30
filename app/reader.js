@@ -147,7 +147,8 @@ async function show(i, dir, focus) {
 function fit(list) {
   const host = $('r-pages');
   const W = host.clientWidth - 8, H = host.clientHeight - 8;
-  const parts = list.map(e => { const c = cropOf(e), [t, b, cut] = shown(e); return { w: c[2] - c[0], h: b - t - cutLength(cut) }; });
+  // Every page gets the same frame (the usual printed height of a page), so no page changes size when turning.
+  const parts = list.map(e => { const c = cropOf(e); return { w: c[2] - c[0], h: PAGE_H }; });
   const scale = Math.min(W / parts.reduce((a, p) => a + p.w, 0), H / Math.max(...parts.map(p => p.h))) * state.zoom;
   return parts.map(p => ({ w: Math.floor(p.w * scale), h: Math.floor(p.h * scale) }));
 }
@@ -190,12 +191,13 @@ async function drawPage(e, size) {
       fill(L.skips?.get(e.n), hide === 'hide' ? '#fff' : hide === 'grey' ? SKIP : null, hide === 'hide' ? 'source-over' : 'multiply');
       fill(L.marks?.get(e.n), SAY_COLORS[s.sayColor ?? 'yellow'], 'multiply');
     }
-    if (!cut.length) return canvas;
+    if (!cut.length) return framed(canvas, scale);
     // Parts hidden today in the middle of the page are cut out, so the text that is said fills the screen.
     const out = document.createElement('canvas');
     out.width = canvas.width;
     out.height = Math.round((b - t - cutLength(cut)) * scale);
     const octx = out.getContext('2d', { alpha: false });
+    octx.fillStyle = '#fff'; octx.fillRect(0, 0, out.width, out.height); // (a new canvas starts black)
     let from = t, to = 0;
     for (const [y0, y1] of [...cut, [b, b]]) {
       const hgt = Math.round((y0 - from) * scale);
@@ -203,7 +205,7 @@ async function drawPage(e, size) {
       to += hgt; from = y1;
     }
     canvas.width = canvas.height = 0;
-    return out;
+    return framed(out, scale);
   })();
   s.cache.set(key, job);
   while (s.cache.size > 8) {
@@ -396,6 +398,22 @@ function place(leaf, like) {
 // the same size from page to page; the frame grows only where a page prints beyond it. Most pages print from about
 // 33 to 795-805 points.
 const FRAME = [0, 30, 0, 806];
+const PAGE_H = FRAME[3] - FRAME[1]; // the height of the frame of every page, in PDF points
+
+// The drawn page put in the common frame: from the top, the rest in the page colour; a page that prints more than
+// the frame holds is made a little smaller to fit (centred).
+function framed(content, scale) {
+  const H = Math.round(PAGE_H * scale);
+  if (content.height === H) return content;
+  const f = document.createElement('canvas');
+  f.width = content.width; f.height = H;
+  const fx = f.getContext('2d', { alpha: false });
+  fx.fillStyle = '#fff'; fx.fillRect(0, 0, f.width, H);
+  if (content.height <= H) fx.drawImage(content, 0, 0);
+  else { const k = H / content.height, w = content.width * k; fx.drawImage(content, (f.width - w) / 2, 0, w, H); }
+  content.width = content.height = 0;
+  return f;
+}
 
 // The top and bottom actually shown, in PDF points: from the first printed line to the last one, leaving out a part
 // at the top or the bottom that is hidden today (a wide hidden box reaching the edge of the print).
@@ -432,9 +450,9 @@ function cropOf(e) {
   // Sideways: exactly the text column (so no side note peeks in), widened for an addition said today that is
   // printed in the margin. Up and down: the same frame on every page.
   const keep = (layerOf(e).keep?.get(n) ?? []).filter(k => k[2] <= 70 || k[0] >= 526); // only those in a margin
-  // Two pages side by side: the same width on every page (the text column of the siddur, 56-540), so the spine stays
-  // in one place and a turned page lands exactly where the next one is. Side notes there are covered.
-  const [cl, cr] = twoUp() ? [56, 540] : [c[4], c[5]];
+  // The same width on every page (the text column of the siddur, 56-540): pages keep one size, the spine stays in one
+  // place, and a turned page lands exactly where the next one is. Side notes there are covered.
+  const [cl, cr] = [56, 540]; // the same width on every page too
   const l = Math.min(cl, ...keep.map(k => k[0] - 2)), r = Math.max(cr, ...keep.map(k => k[2] + 2));
   return [Math.max(0, l), Math.min(FRAME[1], c[1]), r, Math.max(FRAME[3], c[3])];
 }
