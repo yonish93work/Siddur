@@ -2,7 +2,7 @@
 // Page '@n' = PDF page n. Boxes are [left, top, right, bottom] in PDF points from the top-left corner.
 // Measured from the text positions in the 2026 PDF and checked by eye on 2026-11-26 (tools: see CLAUDE.md).
 // Same layout repeats in the three Amidot, so each prayer lists its own pages.
-const FULL = (top, bottom) => [70, top, 525, bottom];
+const FULL = (top, bottom) => [64, top, 531, bottom];
 
 const BARECH = { winter: [[305, 64, 527, 486], [66, 480, 527, 736]], summer: [[66, 64, 296, 473]] };
 const NISSIM = (pdf, chanukahBottom, end) => ({
@@ -15,9 +15,9 @@ export const HIGHLIGHTS = {
   shacharit: {
     zochrenu: ['@56', [FULL(278, 330)]], michamocha: ['@56', [FULL(693, 721)]],
     tal: ['@56', [[184, 444, 332, 482]]], geshem: ['@56', [[70, 482, 332, 514]]],
-    kadosh: ['@57', [[72, 498, 340, 521]]], aneinuChazan: ['@58', [FULL(340, 598)]],
+    kadosh: ['@57', [[72, 497, 384, 528]]], aneinuChazan: ['@58', [FULL(340, 598)]],
     barech: ['@59', BARECH.winter], barchenu: ['@59', BARECH.summer],
-    mishpat: ['@60', [[76, 379, 270, 407]]], nachem: ['@61', [FULL(426, 770)]], aneinu: ['@62', [FULL(461, 770)]],
+    mishpat: ['@60', [[76, 379, 270, 407]]], nachem: ['@61', [FULL(424, 772)]], aneinu: ['@62', [FULL(461, 770)]],
     yaale: ['@63', [FULL(375, 772)]],
     yaaleRoshChodesh: ['@63', [[90, 555, 510, 588]]], yaalePesach: ['@63', [[90, 585, 510, 617]]], yaaleSukkot: ['@63', [[90, 613, 510, 646]]],
     ...prefix(NISSIM(65, 644, 790)),
@@ -35,9 +35,9 @@ export const HIGHLIGHTS = {
   mincha: {
     zochrenu: ['@121', [FULL(280, 332)]], michamocha: ['@121', [FULL(695, 723)]],
     tal: ['@121', [[183, 452, 322, 483]]], geshem: ['@121', [[70, 484, 325, 515]]],
-    kadosh: ['@122', [[72, 489, 340, 512]]], aneinuChazan: ['@123', [FULL(326, 584)]],
+    kadosh: ['@122', [[72, 488, 384, 519]]], aneinuChazan: ['@123', [FULL(326, 584)]],
     barech: ['@124', BARECH.winter], barchenu: ['@124', BARECH.summer],
-    mishpat: ['@125', [[72, 385, 275, 409]]], nachem: ['@126', [FULL(402, 762)]], aneinu: ['@127', [FULL(461, 772)]],
+    mishpat: ['@125', [[72, 385, 275, 409]]], nachem: ['@126', [FULL(400, 792)]], aneinu: ['@127', [FULL(461, 772)]],
     yaale: ['@128', [FULL(375, 772)]],
     yaaleRoshChodesh: ['@128', [[90, 555, 510, 588]]], yaalePesach: ['@128', [[90, 585, 510, 617]]], yaaleSukkot: ['@128', [[90, 613, 510, 646]]],
     ...prefix(NISSIM(130, 638, 780)),
@@ -46,7 +46,7 @@ export const HIGHLIGHTS = {
   arvit: {
     zochrenu: ['@150', [FULL(660, 709)]], michamocha: ['@151', [[96, 307, 499, 332]]],
     tal: ['@151', [[185, 108, 337, 138]]], geshem: ['@151', [[76, 138, 343, 168]]],
-    kadosh: ['@151', [[188, 495, 383, 523]]], havdala: ['@151', [FULL(586, 772)]],
+    kadosh: ['@151', [[188, 494, 384, 526]]], havdala: ['@151', [FULL(586, 772)]],
     barech: ['@153', BARECH.winter], barchenu: ['@153', BARECH.summer],
     mishpat: ['@154', [[76, 367, 267, 394]]], aneinu: ['@155', [FULL(630, 796)]],
     yaale: ['@156', [FULL(358, 762)]],

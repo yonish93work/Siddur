@@ -178,7 +178,10 @@ async function drawPage(e, size) {
       ctx.globalCompositeOperation = 'source-over';
     };
     // Side notes that sit inside the text column are covered in the page colour (setting: "הערות בשולי הדף").
-    if (!s.margins) fill(s.crops[e.n - 1][6], '#fff', 'source-over');
+    // (An addition said today that is printed in the margin, like "בעשי"ת לעילא לעילא" in the Ten Days, stays.)
+    const keep = s.plan.keep?.get(e.n) ?? [];
+    const meets = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    if (!s.margins) fill(s.crops[e.n - 1][6].filter(b => !keep.some(k => meets(b, k))), '#fff', 'source-over');
     if (e.first) {
       // What is not said today: hidden in the page colour (the default), grey, or left as printed.
       const hide = s.notToday ?? 'hide';
@@ -301,8 +304,11 @@ const FRAME = [0, 16, 0, 812];
 function cropOf(n) {
   const c = state.crops[n - 1];
   if (state.margins) return c;
-  // Sideways: exactly the text column (so no side note peeks in). Up and down: the same frame on every page.
-  return [c[4], Math.min(FRAME[1], c[1]), c[5], Math.max(FRAME[3], c[3])];
+  // Sideways: exactly the text column (so no side note peeks in), widened for an addition said today that is
+  // printed in the margin. Up and down: the same frame on every page.
+  const keep = (state.plan.keep?.get(n) ?? []).filter(k => k[2] <= 70 || k[0] >= 526); // only those in a margin
+  const l = Math.min(c[4], ...keep.map(k => k[0] - 2)), r = Math.max(c[5], ...keep.map(k => k[2] + 2));
+  return [Math.max(0, l), Math.min(FRAME[1], c[1]), r, Math.max(FRAME[3], c[3])];
 }
 
 const label = e => state.idx.label(e.n) ?? `דף ${e.n}`;

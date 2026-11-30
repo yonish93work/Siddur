@@ -7,6 +7,7 @@ import { HIGHLIGHTS } from './logic/highlights.js';
 import { ANCHORS } from './logic/anchors.js';
 import { ICONS, STAR } from './icons.js';
 import { cellLabel } from './logic/labels.js';
+import { dayBoxes } from './logic/conditional.js';
 import { skyOf, applySky } from './sky.js';
 import { pageIndex } from './logic/pages.js';
 import { buildMenu } from './logic/sections.js';
@@ -23,11 +24,20 @@ const SCREENS = ['home', 'calendar', 'browse', 'settings'];
 
 // ---- settings, kept on the phone only
 // special = { date: 'YYYY-MM-DD', kind: 'avel' | 'chatan' | 'brit' }: a one-day change to the prayers (p. 68).
-const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true };
+const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true, look: 'light' };
 const SPECIAL = { avel: 'בית האבל', chatan: 'חתן בבית הכנסת', brit: 'ברית מילה' };
 const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('settings') ?? '{}')); } catch { /* storage blocked: defaults */ }
-const save = () => { try { localStorage.setItem('settings', JSON.stringify(settings)); } catch { /* storage blocked */ } };
+const save = () => { try { localStorage.setItem('settings', JSON.stringify(settings)); } catch { /* storage blocked */ } applyLook(); };
+// Light or dark look (settings: "מראה"). Light by default, whatever the phone's dark mode; "auto" follows the phone.
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function applyLook() {
+  const dark = settings.look === 'dark' || (settings.look === 'auto' && darkQuery.matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=color-scheme]')?.setAttribute('content', settings.look === 'light' ? 'light only' : dark ? 'dark' : 'light');
+}
+darkQuery.addEventListener?.('change', applyLook);
+applyLook();
 const place = () => settings.place ?? JERUSALEM;
 const opts = () => ({ il: settings.il, walled: settings.walled });
 
@@ -91,10 +101,14 @@ function prayerPlan(prayer, civil) {
     paint(marks, r.marks);
     paint(skips, r.skips ?? []);
   }
+  // Passages of other days, and printed instructions the app follows by itself (logic/conditional.js).
+  const { hide, keep } = dayBoxes(info, idx, new Set(segments.flatMap(s => s.pages)));
+  for (const [n, rects] of hide) skips.set(n, [...(skips.get(n) ?? []), ...rects]);
+  for (const [n, rects] of marks) keep.set(n, [...(keep.get(n) ?? []), ...rects]);
   const anchors = ANCHORS.map(([l, name]) => [idx.first(l), name]);
   const night = prayer === 'arvit';
   const t = dayTitles(info).filter(x => !x.includes('בעומר') && x !== 'ערב שבת');
-  return { title: `${PRAYERS[prayer].name}${t.length ? ` · ${t[0]}` : ''}`, sub: `${night ? 'ליל ' : ''}${heb(d)}`, segments, notes, marks, skips, general, info, anchors };
+  return { title: `${PRAYERS[prayer].name}${t.length ? ` · ${t[0]}` : ''}`, sub: `${night ? 'ליל ' : ''}${heb(d)}`, segments, notes, marks, skips, keep, general, info, anchors };
 }
 
 // ---- "continue where I stopped": the last place read, kept on the phone for a few hours
@@ -121,9 +135,12 @@ function show(plan, startAt, resume) {
   if (history.state?.reader !== true) history.pushState({ reader: true }, '');
 }
 const openPrayer = (prayer, civil, startAt) => show(prayerPlan(prayer, civil), startAt, { kind: 'prayer', prayer, civil: iso(civil), title: PRAYERS[prayer].name });
-const openRange = (title, from, to, startAt) => show({
-  title, segments: [{ title, why: '', pages: Array.from({ length: to - from + 1 }, (_, k) => from + k) }],
-}, startAt, { kind: 'range', title, from, to });
+// A part of the siddur opened from the menu: what belongs to other days is hidden too (על הניסים in Birkat Hamazon).
+const openRange = (title, from, to, startAt) => {
+  const pages = Array.from({ length: to - from + 1 }, (_, k) => from + k);
+  const { hide, keep } = dayBoxes(dayInfo(situation(new Date(), place()).halachic, opts()), idx, new Set(pages));
+  show({ title, segments: [{ title, why: '', pages }], skips: hide, keep }, startAt, { kind: 'range', title, from, to });
+};
 function reopen(r) {
   if (r.kind === 'prayer') { const [y, m, d] = r.civil.split('-').map(Number); openPrayer(r.prayer, new Date(y, m - 1, d, 12), r.n); }
   else openRange(r.title, r.from, r.to, r.n);
@@ -148,7 +165,11 @@ function leaveReader() {
   offerUpdate();
 }
 $('r-back').onclick = () => (history.state?.reader ? history.back() : leaveReader());
-$('r-menu').onclick = () => { $('r-panel').hidden = !$('r-panel').hidden; };
+const togglePanel = () => { $('r-panel').hidden = !$('r-panel').hidden; };
+$('r-menu').onclick = togglePanel;
+// The page number at the bottom opens the same menu (jump to a part of the prayer).
+$('r-place').onclick = togglePanel;
+$('r-place').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePanel(); } };
 addEventListener('popstate', leaveReader);
 
 function showError(e) {
@@ -616,7 +637,9 @@ function renderSettings() {
           [['yellow', 'צהוב'], ['green', 'ירוק'], ['blue', 'כחול'], ['pink', 'ורוד'], ['none', 'בלי צבע']]),
         choose('notToday', 'מה שלא אומרים היום', 'למשל "מוריד הטל" בחורף, או שיר של יום אחר',
           [['hide', 'מוסתר'], ['grey', 'באפור'], ['show', 'מוצג כרגיל']]),
-        check('margins', 'הערות בשולי הדף', 'מקורות ופירושי מילים בצדי העמוד')),
+        check('margins', 'הערות בשולי הדף', 'מקורות ופירושי מילים בצדי העמוד'),
+        choose('look', 'מראה', 'בהיר גם כשהטלפון במצב כהה',
+          [['light', 'בהיר'], ['dark', 'כהה'], ['auto', 'לפי הטלפון']])),
       box('scroll', 'מנהג',
         check('walled', 'עיר מוקפת חומה', 'פורים בט״ו (ירושלים)'),
         check('adjacent', 'מנחה וערבית סמוכות', 'במנחה בלי תחנון ובלי עלינו, עמוד 125')),

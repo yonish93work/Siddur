@@ -1,5 +1,6 @@
 // Draws one PDF page to a PNG with boxes on it, to check painted areas and crops by eye.
-// Run: node inspect-page.mjs <pdfPage> <out.png> [scale] ["x0,y0,x1,y1;..." boxes in PDF points from the top-left]
+// Run: node inspect-page.mjs <pdfPage> <out.png> [scale] ["x0,y0,x1,y1;..." boxes in PDF points from the top-left] [crop|nocrop] [fill]
+// "fill" paints the boxes white, the way the reader hides what is not said today.
 // Blue = printed area (crops.json), green = main text column, red = the boxes given.
 import * as mupdf from 'mupdf';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,10 @@ if (crop) {
   rect(crop[0], crop[1], crop[2], crop[3], [0, 0, 255]);
   line(crop[4] * S, 0, crop[4] * S, H - 1, [0, 170, 0]); line(crop[5] * S, 0, crop[5] * S, H - 1, [0, 170, 0]);
 }
-for (const b of boxArg.split(';').filter(Boolean)) { const [x0, y0, x1, y1] = b.split(',').map(Number); rect(x0, y0, x1, y1, [230, 0, 0]); }
+const fillMode = process.argv.includes("fill");
+for (const b of boxArg.split(";").filter(Boolean)) {
+  const [x0, y0, x1, y1] = b.split(",").map(Number);
+  if (fillMode) { for (let y = Math.round(y0 * S); y < y1 * S; y++) for (let x = Math.round(x0 * S); x < x1 * S; x++) dot(x, y, [255, 255, 255]); } else rect(x0, y0, x1, y1, [230, 0, 0]);
+}
 writeFileSync(out, pix.asPNG());
 console.log(`page ${n}: ${W}x${H}, crop ${JSON.stringify(crop)}`);

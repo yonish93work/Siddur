@@ -29,15 +29,17 @@
   --sky: linear-gradient(180deg, #1c2150 0%, #463371 26%, #9a4c63 52%, #ea7f49 76%, #ffcf86 100%); --sky-ms: .45;
   --page: #fff;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* The look is chosen in the settings (light by default), not by the phone's dark mode: "only" also stops a phone
+   from darkening the pages by itself. */
+:root { color-scheme: light only; }
+html.dark { color-scheme: dark; }
+html.dark {
     --bg: #0b1222; --card: #16213b; --card2: #121b31; --ink: #f1e7d6; --muted: #b3a890; --line: rgba(232, 196, 106, .22); --soft: #1b2744; --well: #0f1729;
     --brand: #f3d27a; --brand2: #9cc8ff; --note: #3d3216; --note-line: #9c8236; --note-ink: #f5e2ae;
     --holiday: #e0564b; --holiday-bg: #3d1a18; --holiday-ink: #ff9b91; --rc: #3f7fd0; --rc-bg: #172c4a; --rc-ink: #9cc8ff;
     --fast: #8f5cd0; --fast-bg: #2b1d42; --fast-ink: #d2b2ff; --modern: #2f9a6e; --modern-bg: #14332a; --modern-ink: #8fe0b8;
     --shadow: 0 12px 24px -14px rgba(0, 0, 0, .8);
   }
-}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
@@ -123,7 +125,7 @@ body.sky-dawn .arc .times { color: #fff4dc; text-shadow: 0 1px 3px rgba(0, 0, 0,
 .daystep svg { width: 18px; height: 18px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { border-radius: 99px; padding: 3px 12px; font-size: .82rem; font-weight: 600; background: #e4ebf8; color: #1d4a8c; white-space: nowrap; }
-@media (prefers-color-scheme: dark) { .chip { background: #1b3456; color: #9cc8ff; } }
+html.dark .chip { background: #1b3456; color: #9cc8ff; }
 
 /* The big card for the prayer of this hour. */
 .nowcard { display: flex; align-items: center; gap: 16px; width: 100%; padding: 18px 20px; border-radius: 28px; text-align: start; color: var(--brand-ink); border: 1px solid rgba(232, 196, 106, .55); box-shadow: var(--shadow-deep);
@@ -160,7 +162,7 @@ body.sky-dawn .arc .times { color: #fff4dc; text-shadow: 0 1px 3px rgba(0, 0, 0,
 .head { display: flex; justify-content: space-between; align-items: center; margin: 6px 4px 0; }
 .head h2 { margin: 0; font-size: 1.25rem; color: var(--brand); }
 .link { background: none; border: 0; color: #1d4a8c; font-weight: 600; font-size: .88rem; padding: 6px 0; min-height: 36px; }
-@media (prefers-color-scheme: dark) { .link { color: var(--goldtext); } }
+html.dark .link { color: var(--goldtext); }
 .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--ink); }
 .q .medal { width: 62px; height: 62px; filter: drop-shadow(0 6px 8px rgba(60, 35, 5, .22)); }
@@ -182,7 +184,7 @@ select { padding: 9px 12px; border-radius: 99px; border: 1px solid rgba(201, 154
 .btn { background: var(--card); border: 1px solid var(--brand2); color: var(--brand2); border-radius: 99px; padding: 9px 20px; min-height: 44px; font-weight: 600; }
 .btn.primary { background: var(--navy); border-color: var(--navy); color: var(--goldtext); box-shadow: 0 6px 14px -6px rgba(10, 23, 48, .6); }
 .btn:disabled { opacity: .45; cursor: default; }
-@media (prefers-color-scheme: dark) { .btn { color: var(--ink); } .btn.primary { border-color: var(--gold2); } }
+html.dark .btn { color: var(--ink); }html.dark .btn.primary { border-color: var(--gold2); }
 
 .list { list-style: none; margin: 0; padding: 0; }
 .list li + li { border-top: 1px solid rgba(201, 154, 54, .18); }
@@ -215,7 +217,7 @@ select { padding: 9px 12px; border-radius: 99px; border: 1px solid rgba(201, 154
    and a muted line for the portion. 70px is enough for every day of the year (checked on six real months). */
 .cell { position: relative; height: 70px; min-width: 0; border-radius: 13px; padding: 4px 2px 3px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; overflow: hidden; text-align: center;
   background: #fbf6ea; border: 1px solid rgba(201, 154, 54, .18); color: var(--ink); }
-@media (prefers-color-scheme: dark) { .cell { background: var(--card); } }
+html.dark .cell { background: var(--card); }
 .cell .hd { font: 700 15px/1.1 var(--serif); text-align: right; padding-right: 2px; }
 .cell .gd { position: absolute; top: 4px; left: 4px; font-size: 10px; color: var(--muted); }
 .cell .tag { border-radius: 7px; padding: 0 1px; font: 700 10px/1.55 var(--sans); color: #fff; white-space: nowrap; }
@@ -223,7 +225,7 @@ select { padding: 9px 12px; border-radius: 99px; border: 1px solid rgba(201, 154
 .cell .ex { font: 500 9.5px/1.15 var(--sans); color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cell .det + .ex { -webkit-line-clamp: 1; }
 .cell.sat { background: #f4ead6; }
-@media (prefers-color-scheme: dark) { .cell.sat { background: #1d2a48; } }
+html.dark .cell.sat { background: #1d2a48; }
 .cell.k-holiday { background: var(--holiday-bg); border-color: color-mix(in srgb, var(--holiday) 35%, transparent); }
 .cell.k-rc { background: var(--rc-bg); border-color: color-mix(in srgb, var(--rc) 35%, transparent); }
 .cell.k-fast { background: var(--fast-bg); border-color: color-mix(in srgb, var(--fast) 35%, transparent); }
@@ -234,7 +236,7 @@ select { padding: 9px 12px; border-radius: 99px; border: 1px solid rgba(201, 154
 .k-modern .tag { background: var(--modern); } .k-modern .det { color: var(--modern-ink); }
 .cell.notach::before { content: ""; position: absolute; top: 16px; left: 6px; width: 5px; height: 5px; border-radius: 50%; background: #a8998a; }
 .cell.today { border: 2px solid var(--gold); background: #fff6dc; }
-@media (prefers-color-scheme: dark) { .cell.today { background: #2a2a1c; } }
+html.dark .cell.today { background: #2a2a1c; }
 .cell.sel { border: 2.5px solid var(--brand); }
 .cell.empty { visibility: hidden; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; margin-top: 12px; font-size: .78rem; color: var(--muted); align-items: center; }
@@ -245,7 +247,7 @@ select { padding: 9px 12px; border-radius: 99px; border: 1px solid rgba(201, 154
 .day .top span { font-size: .88rem; color: var(--muted); white-space: nowrap; }
 .evs { margin: 10px 0 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 .evs span { border-radius: 99px; padding: 3px 12px; font-size: .88rem; font-weight: 600; background: #efe4cf; }
-@media (prefers-color-scheme: dark) { .evs span { background: var(--soft); } }
+html.dark .evs span { background: var(--soft); }
 .evs .holiday, .evs .rc, .evs .fast, .evs .modern { color: #fff; font-weight: 700; }
 .evs .holiday { background: var(--holiday); } .evs .rc { background: var(--rc); } .evs .fast { background: var(--fast); } .evs .modern { background: var(--modern); }
 .day .seg { margin-top: 12px; }
@@ -303,7 +305,7 @@ details.grp .list li { border-top: 1px solid rgba(201, 154, 54, .18); }
 .nav .ni { display: grid; place-items: center; }
 .nav .ni svg { width: 23px; height: 23px; }
 .nav button[aria-current=page] { color: var(--goldtext); background: rgba(232, 196, 106, .16); }
-@media (prefers-color-scheme: dark) { .nav { border: 1px solid rgba(232, 196, 106, .3); } }
+html.dark .nav { border: 1px solid rgba(232, 196, 106, .3); }
 
 .update { position: sticky; top: 0; z-index: 30; background: var(--brand2); color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; justify-content: center; }
 .update button { background: var(--gold2); color: #2a1c14; border: 0; border-radius: 99px; padding: 6px 16px; font-weight: 700; }
@@ -311,7 +313,7 @@ details.grp .list li { border-top: 1px solid rgba(201, 154, 54, .18); }
 
 /* ---- Reader */
 #reader { position: fixed; inset: 0; display: flex; flex-direction: column; background: #e8dfcc; z-index: 20; }
-@media (prefers-color-scheme: dark) { #reader { background: #0a0f1a; } }
+html.dark #reader { background: #0a0f1a; }
 .rbar { position: relative; overflow: hidden; display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 10px 10px; border-radius: 0 0 28px 28px; background: var(--sky); color: var(--brand-ink); box-shadow: 0 12px 22px -12px rgba(11, 26, 51, .7); z-index: 2; }
 .rbar::before { content: ""; position: absolute; inset: 0; background: url("art/manuscript.webp") center / cover; opacity: var(--sky-ms); mix-blend-mode: soft-light; pointer-events: none; }
 .rbar::after { content: ""; position: absolute; inset: 0; background: rgba(8, 16, 34, .25); pointer-events: none; }
@@ -360,8 +362,9 @@ body.sky-light .icon { color: #14294d; border-color: rgba(20, 41, 77, .35); back
 @keyframes bookBack { from { transform: rotateY(0); } to { transform: rotateY(-180deg); } }
 @keyframes bookShade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 .rfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #fbf6ea, #f3e9d4); border-top: 1px solid rgba(201, 154, 54, .3); border-radius: 28px 28px 0 0; }
-@media (prefers-color-scheme: dark) { .rfoot { background: var(--card); } }
-.rplace { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+html.dark .rfoot { background: var(--card); }
+.rplace { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; cursor: pointer; padding: 4px 14px; border-radius: 99px; -webkit-tap-highlight-color: transparent; }
+.rplace:active { background: rgba(201, 154, 54, .15); }
 #r-pos { font-size: .88rem; font-weight: 600; color: var(--brand); white-space: nowrap; }
 .prog { width: 120px; height: 4px; border-radius: 99px; background: #e2d3b3; overflow: hidden; }
 .prog i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #c99a36, #f3d27a); transition: width .3s; }
@@ -398,4 +401,4 @@ body.night .page canvas { filter: invert(.88) hue-rotate(180deg); }
   .rpanel { top: 0; inset-inline-start: 118px; }
   body.night .rpages { background: #000; }
 }
-@media (orientation: landscape) and (max-height: 560px) and (prefers-color-scheme: dark) { .rpages { background: #0a0f1a; } }
+@media (orientation: landscape) and (max-height: 560px) {html.dark .rpages { background: #0a0f1a; } }

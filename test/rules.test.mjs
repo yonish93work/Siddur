@@ -196,3 +196,12 @@ test('calendar squares: every main day gets a short tag (10 years, Israel and ab
     }
   }
 });
+
+test('passages of other days point at real pages', async () => {
+  const { CONDITIONAL } = await import('../app/logic/conditional.js');
+  for (const c of CONDITIONAL) {
+    assert.ok(idx.first(c.page), `${c.what}: no page ${c.page}`);
+    for (const [x0, y0, x1, y1] of c.rects) assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 595 && y1 <= 842 && x1 > x0 && y1 > y0, `${c.what}: box outside the page`);
+    assert.equal(typeof c.when(c.when.length ? {} : {}), 'boolean', `${c.what}: when() must answer yes or no`);
+  }
+});
