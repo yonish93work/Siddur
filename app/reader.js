@@ -2,6 +2,7 @@
 // turned by a swipe, a tap on the page edge or the buttons. Today's additions are painted yellow, and what is
 // printed next to them but not said today is painted grey. Double-tap zooms in; the moon button dims the pages.
 import { ICONS } from './icons.js';
+import { entriesOf, startOf } from './logic/sequence.js';
 const $ = id => document.getElementById(id);
 // Drawn icons on the reader's buttons (back points right: Hebrew reads right to left).
 for (const [id, key] of [['r-back', 'chevronRight'], ['r-menu', 'menu'], ['r-prev', 'chevronRight'], ['r-next', 'chevron']]) $(id).innerHTML = ICONS[key];
@@ -41,7 +42,7 @@ let state = null, wakeLock = null;
 export function openReader(plan, options) {
   closeReader();
   const entries = [];
-  plan.segments.forEach((s, k) => s.pages.forEach(n => entries.push({ n, seg: k, chazara: !!s.chazara })));
+  entries.push(...entriesOf(plan.segments)); // a page that ends one part and starts the next is shown once
   // A reminder or a coloured box is shown where its page first appears.
   const seen = new Set();
   // (The repetition of the Amida counts on its own: its pages get the reminders of the repetition.)
@@ -494,12 +495,12 @@ function fillPanel() {
   const ul = el('ul', { className: 'list card jumps' });
   const used = new Set();
   plan.segments.forEach((s, k) => {
-    const startIdx = state.entries.findIndex(e => e.seg === k);
+    const startIdx = startOf(state.entries, k);
     ul.append(el('li', {}, el('button', { type: 'button', className: 'item', onclick: go(startIdx) }, el('span', { textContent: s.title }), pg(s.pages[0]))));
     for (const [n, name] of plan.anchors ?? []) {
       if (n === s.pages[0] || used.has(n) || !s.pages.includes(n)) continue;
       used.add(n);
-      const at = state.entries.findIndex(e => e.seg === k && e.n === n);
+      const at = state.entries.findIndex(e => (e.seg === k || e.also?.includes(k)) && e.n === n);
       ul.append(el('li', { className: 'sub' }, el('button', { type: 'button', className: 'item', onclick: go(at) }, el('span', { textContent: name }), pg(n))));
     }
   });

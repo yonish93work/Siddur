@@ -220,3 +220,19 @@ test('the chazan repetition: Kedusha and Modim deRabbanan only there, Aneinu in 
   }
   assert.ok(!PRAYERS.arvit.build(plain).some(s => s.chazara), 'no repetition in Arvit');
 });
+
+test('no page twice in a row (e.g. p. 90 on Friday), for 20 years', async () => {
+  const { entriesOf } = await import('../app/logic/sequence.js');
+  const start = new HDate(1, m.TISHREI, 5785).abs();
+  for (let a = start; a < start + 365 * 20; a++) {
+    const i = c.dayInfo(new HDate(a), { il: true });
+    if (i.holy) continue;
+    for (const p of Object.keys(PRAYERS)) {
+      const om = omittedPages(p, i).map(l => idx.first(l));
+      const segs = PRAYERS[p].build(i).map(s => ({ ...s, pages: idx.range(s.from, s.to).filter(n => !om.includes(n)) }));
+      const e = entriesOf(segs);
+      for (let k = 1; k < e.length; k++) assert.ok(!(e[k].n === e[k - 1].n && e[k].chazara === e[k - 1].chazara), `${i.d} ${p}: page ${idx.label(e[k].n)} twice in a row`);
+      segs.forEach((s, k) => { if (s.pages.length) assert.ok(e.some(x => x.seg === k || x.also?.includes(k)), `${i.d} ${p}: part ${s.title} cannot be reached`); });
+    }
+  }
+});
