@@ -223,6 +223,10 @@ function clone(src) {
 
 // The page-turn: the page lifts at its free edge and folds over the spine (on the right, in a Hebrew book).
 function turn(oldSpread, newSpread, dir) {
+  // The effect chosen in the settings ("מעבר דף"): glide (the default), a book page, or none.
+  const style = state?.turnStyle ?? 'slide';
+  if (style === 'none') return Promise.resolve();
+  if (style === 'slide') return slide(oldSpread, newSpread, dir);
   const two = newSpread.children.length > 1;
   if (two && oldSpread.children.length > 1) return turnBook(oldSpread, newSpread, dir);
   return new Promise(resolve => {
@@ -253,6 +257,16 @@ function turn(oldSpread, newSpread, dir) {
     setTimeout(done, 900);
   });
 }
+// Glide: the new page slides in from the side, the old one out, flat and quick. In a Hebrew book the next page is
+// to the left, so going forward the new page comes from the left (the same way a finger swipes it).
+function slide(oldSpread, newSpread, dir) {
+  const opts = { duration: 320, easing: 'cubic-bezier(.25, .8, .25, 1)' };
+  const enter = dir > 0 ? '-100%' : '100%', leave = dir > 0 ? '100%' : '-100%';
+  oldSpread.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${leave})`, opacity: .5 }], { ...opts, fill: 'forwards' });
+  const a = newSpread.animate([{ transform: `translateX(${enter})` }, { transform: 'none' }], opts);
+  return a.finished.catch(() => {});
+}
+
 // Two pages side by side (phone or tablet lying sideways): turned like a real book, around the spine in the middle.
 // Forward, the left page lifts and turns over to the right; its back is the new right page. Back, the right page
 // turns over to the left; its back is the new left page. Until it lands, the page it will cover stays in view.

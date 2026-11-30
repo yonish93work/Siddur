@@ -55,7 +55,7 @@ export const HIGHLIGHTS = {
     barech: ['@153', BARECH.winter], barchenu: ['@153', BARECH.summer],
     mishpat: ['@154', [[76, 367, 267, 394]]], aneinu: ['@155', [FULL(630, 796)]],
     yaale: ['@156', [FULL(358, 762)]],
-    yaaleRoshChodesh: ['@156', [[90, 538, 510, 571]]], yaalePesach: ['@156', [[90, 567, 510, 600]]], yaaleSukkot: ['@156', [[90, 595, 510, 628]]],
+    yaaleRoshChodesh: ['@156', [[90, 540, 510, 573]]], yaalePesach: ['@156', [[90, 573, 510, 602]]], yaaleSukkot: ['@156', [[90, 602, 510, 632]]],
     nissimPurim: ['@157', [FULL(472, 792)]], nissimChanukah: ['@158', [FULL(70, 512)]],
     ketov: ['@158', [[142, 620, 454, 645]]], sefer: ['@159', [FULL(289, 331)]],
   },
