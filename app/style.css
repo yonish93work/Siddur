@@ -336,7 +336,7 @@ body.sky-light .icon { color: #14294d; border-color: rgba(20, 41, 77, .35); back
 .rnotes { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 12px 0; max-height: 30vh; overflow: auto; }
 .rnotes div { display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 18px; background: var(--note); border: 1px solid var(--note-line); color: var(--note-ink); font-weight: 700; font-size: .88rem; box-shadow: 0 8px 16px -10px rgba(60, 35, 5, .5); }
 .rnotes div::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #e2b453; flex: none; }
-.rpages { position: relative; flex: 1; min-height: 0; overflow: hidden; perspective: 2200px; touch-action: pan-y pinch-zoom; }
+.rpages { position: relative; flex: 1; min-height: 0; overflow: hidden; perspective: 7000px; touch-action: pan-y pinch-zoom; }
 .rpages.zoomed { overflow: auto; touch-action: auto; perspective: none; }
 /* Pages start at the top (a page may be shorter than another: it ends where its text ends). */
 .spread { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 4px; }
@@ -346,19 +346,19 @@ body.sky-light .icon { color: #14294d; border-color: rgba(20, 41, 77, .35); back
 .page canvas { display: block; width: 100%; height: 100%; }
 .page .wait { position: absolute; inset: 0; display: grid; place-items: center; color: #888; }
 .leaf { z-index: 3; backface-visibility: hidden; will-change: transform; }
-.leaf.fwd { transform-origin: right center; animation: fwd .5s ease-in forwards; }
-.leaf.back { transform-origin: right center; animation: back .5s ease-out forwards; }
+.leaf.fwd { transform-origin: right center; animation: fwd .45s ease-in forwards; }
+.leaf.back { transform-origin: right center; animation: back .45s ease-out forwards; }
 .leaf.back.two { transform-origin: left center; animation-name: back2; }
 @keyframes fwd { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
 @keyframes back { from { transform: rotateY(180deg); } to { transform: rotateY(0); } }
 @keyframes back2 { from { transform: rotateY(-180deg); } to { transform: rotateY(0); } }
 /* Two pages side by side: a leaf with two faces turns around the spine in the middle, like a book. */
 .book-leaf { position: absolute; z-index: 3; transform-style: preserve-3d; will-change: transform; }
-.book-leaf.fwd { transform-origin: right center; animation: bookFwd .75s cubic-bezier(.45, .05, .35, 1) forwards; }
-.book-leaf.back { transform-origin: left center; animation: bookBack .75s cubic-bezier(.45, .05, .35, 1) forwards; }
-.book-leaf .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.book-leaf.fwd { transform-origin: right center; animation: bookFwd .55s cubic-bezier(.45, .05, .35, 1) forwards; }
+.book-leaf.back { transform-origin: left center; animation: bookBack .55s cubic-bezier(.45, .05, .35, 1) forwards; }
+.book-leaf .face { position: absolute; top: 0; left: 0; right: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .book-leaf .face.back { transform: rotateY(180deg); }
-.book-leaf .face::after { content: ""; position: absolute; inset: 0; pointer-events: none; animation: bookShade .75s ease-in-out forwards; background: linear-gradient(90deg, rgba(0, 0, 0, .18), transparent 40%); opacity: 0; }
+.book-leaf .face::after { content: ""; position: absolute; inset: 0; pointer-events: none; animation: bookShade .55s ease-in-out forwards; background: linear-gradient(90deg, rgba(0, 0, 0, .18), transparent 40%); opacity: 0; }
 @keyframes bookFwd { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
 @keyframes bookBack { from { transform: rotateY(0); } to { transform: rotateY(-180deg); } }
 @keyframes bookShade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }

@@ -264,20 +264,22 @@ function turnBook(oldSpread, newSpread, dir) {
     const staying = fwd ? oldSpread.firstElementChild : oldSpread.lastElementChild; // the old page under the landing spot
     const covered = fwd ? newSpread.firstElementChild : newSpread.lastElementChild;
     const host = $('r-pages');
-    const face = (src, back) => { const f = src.cloneNode(true); copyCanvas(src, f); f.classList.add('face'); if (back) f.classList.add('back'); Object.assign(f.style, { width: '100%', height: '100%', margin: 0 }); return f; };
+    // Each face keeps its own page's real size (pages may differ in height), so nothing is stretched or jumps.
+    const face = (src, back) => { const f = src.cloneNode(true); copyCanvas(src, f); f.classList.add('face'); if (back) f.classList.add('back'); Object.assign(f.style, { width: '100%', height: `${src.getBoundingClientRect().height}px`, margin: 0 }); return f; };
     const under = face(staying, false);
     under.classList.remove('face');
-    place(under, covered);
+    place(under, staying);
     under.style.zIndex = 2;
     const leaf = document.createElement('div');
     leaf.className = `book-leaf ${fwd ? 'fwd' : 'back'}`;
     place(leaf, lifting);
+    leaf.style.height = `${Math.max(lifting.getBoundingClientRect().height, landing.getBoundingClientRect().height)}px`;
     leaf.append(face(lifting, false), face(landing, true));
     oldSpread.remove();
     host.append(under, leaf);
     const done = () => { under.remove(); leaf.remove(); resolve(); };
     leaf.addEventListener('animationend', done, { once: true });
-    setTimeout(done, 1100);
+    setTimeout(done, 800);
   });
 }
 
@@ -353,7 +355,10 @@ function cropOf(e) {
   // Sideways: exactly the text column (so no side note peeks in), widened for an addition said today that is
   // printed in the margin. Up and down: the same frame on every page.
   const keep = (layerOf(e).keep?.get(n) ?? []).filter(k => k[2] <= 70 || k[0] >= 526); // only those in a margin
-  const l = Math.min(c[4], ...keep.map(k => k[0] - 2)), r = Math.max(c[5], ...keep.map(k => k[2] + 2));
+  // Two pages side by side: the same width on every page (the text column of the siddur, 56-540), so the spine stays
+  // in one place and a turned page lands exactly where the next one is. Side notes there are covered.
+  const [cl, cr] = twoUp() ? [56, 540] : [c[4], c[5]];
+  const l = Math.min(cl, ...keep.map(k => k[0] - 2)), r = Math.max(cr, ...keep.map(k => k[2] + 2));
   return [Math.max(0, l), Math.min(FRAME[1], c[1]), r, Math.max(FRAME[3], c[3])];
 }
 
