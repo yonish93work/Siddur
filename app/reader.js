@@ -58,12 +58,21 @@ export function openReader(plan, options) {
   const start = options.startAt ? entries.findIndex(e => e.n === options.startAt) : 0;
   show(Math.max(0, start), 0);
   keepAwake();
-  if (options.toast) {
-    const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: options.toast });
-    t.setAttribute('role', 'status');
-    $('reader').append(t);
-    setTimeout(() => t.remove(), 4500);
-  }
+  if (options.toast) toast(options.toast, 4500);
+}
+
+function toast(text, ms) {
+  $('reader').querySelector('.toast')?.remove();
+  const t = Object.assign(document.createElement('div'), { className: 'toast', textContent: text });
+  t.setAttribute('role', 'status');
+  $('reader').append(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+// A turn past the first or the last page: the page moves a little and comes back, with a note.
+function atEdge(spread, dir) {
+  if (!reduceMotion()) spread.animate([{ translate: '0' }, { translate: `${dir > 0 ? 14 : -14}px` }, { translate: '0' }], { duration: 260, easing: 'ease-out' });
+  toast(dir > 0 ? `סוף ${state.plan.title}` : 'זה הדף הראשון', 1800);
 }
 
 // Keep the screen on while praying, if the user wants it (settings: "מסך פעיל") and the phone allows it.
@@ -84,6 +93,8 @@ async function show(i, dir, focus) {
   i = spreadStart(Math.min(Math.max(i, 0), s.entries.length - 1));
   const host = $('r-pages');
   const old = host.querySelector('.spread');
+  // Already on the first or last page: no page-turn, only a small nudge and a note.
+  if (dir && old && i === s.at) { atEdge(old, dir); return; }
   const spread = document.createElement('div');
   spread.className = 'spread';
   const list = s.entries.slice(i, i + step());

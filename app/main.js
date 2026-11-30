@@ -287,11 +287,11 @@ function renderHome() {
           titles.length ? el('div', { className: 'chips' }, titles.map(t => el('span', { className: 'chip', textContent: t }))) : '',
           chosen ? btn('חזרה להיום', () => { chosen = null; renderHome(); }, 'link back') : ''),
         stepBtn(1, 'chevron', 'יום הבא')),
+      installCard(),
       resume ? el('button', { type: 'button', className: 'card resume', onclick: () => reopen(resume) },
         medal('back'), el('span', {}, el('b', { textContent: 'להמשיך מאיפה שעצרתי' }), el('small', { textContent: `${resume.title}${resume.label ? `, עמוד ${resume.label}` : ''}` }))) : '',
       nowBox,
       prayerButtons(dates, current),
-      installCard(),
       el('div', { className: 'head' }, el('h2', { textContent: 'גישה מהירה' }), timesLink),
       tiles(info),
       times,
@@ -326,16 +326,25 @@ function specialCard(civil) {
 // How to put the app on the home screen, until it is installed (or the user closes this).
 let installEvent = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; if (tab === 'home' && !readerOpen) renderHome(); });
+addEventListener('appinstalled', () => { installEvent = null; if (tab === 'home' && !readerOpen) renderHome(); });
 function installCard() {
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (installed || settings.installHidden) return '';
+  const close = btn('✕', () => { settings.installHidden = true; save(); renderHome(); }, 'link');
+  close.setAttribute('aria-label', 'לסגור');
+  // Chrome on Android (and on a computer) can install with one tap: its own install window opens.
+  if (installEvent) {
+    return el('div', { className: 'card install' },
+      el('div', { className: 'where' }, el('b', { textContent: '📲 להתקין את האפליקציה בלחיצה אחת' }), close),
+      el('div', { style: 'margin:10px 0 6px' }, btn('התקן עכשיו', async () => { installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; renderHome(); }, 'btn primary')),
+      el('p', { className: 'sub', style: 'margin:0;font-size:.85rem', textContent: 'הסמל "תפילת שלמה" יופיע במסך הבית, והאפליקציה תעבוד גם בלי אינטרנט.' }));
+  }
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const steps = ios
-    ? ['לפתוח את האתר ב-Safari', 'ללחוץ על כפתור השיתוף (ריבוע עם חץ למעלה) בתחתית המסך', 'לגלול ולבחור "הוספה למסך הבית"', 'ללחוץ "הוסף". הסמל "תפילת שלמה" יופיע במסך הבית']
-    : ['ללחוץ על שלוש הנקודות בפינה של Chrome', 'לבחור "התקנת אפליקציה" או "הוספה למסך הבית"', 'לאשר. הסמל "תפילת שלמה" יופיע במסך הבית'];
+    ? ['לפתוח את האתר ב-Safari', 'ללחוץ על כפתור השיתוף (ריבוע עם חץ למעלה)', 'לגלול ולבחור "הוספה למסך הבית"', 'ללחוץ "הוסף". הסמל "תפילת שלמה" יופיע במסך הבית']
+    : ['אם האתר נפתח בתוך וואטסאפ: שלוש נקודות ← "פתיחה ב-Chrome"', 'ב-Chrome: שלוש נקודות ← "התקנת אפליקציה" או "הוספה למסך הבית"', 'לאשר. הסמל "תפילת שלמה" יופיע במסך הבית'];
   return el('div', { className: 'card install' },
-    el('div', { className: 'where' }, el('b', { textContent: '📲 להתקין את האפליקציה בטלפון' }), btn('✕', () => { settings.installHidden = true; save(); renderHome(); }, 'link')),
-    installEvent ? el('div', { style: 'margin:8px 0' }, btn('התקן עכשיו', async () => { installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; renderHome(); }, 'btn primary')) : '',
+    el('div', { className: 'where' }, el('b', { textContent: '📲 להתקין את האפליקציה בטלפון' }), close),
     el('ol', {}, steps.map(t => el('li', { textContent: t }))),
     el('p', { className: 'sub', style: 'margin:0;font-size:.85rem', textContent: 'אחרי ההתקנה האפליקציה עובדת גם בלי אינטרנט.' }));
 }
@@ -523,12 +532,21 @@ function renderCalendar() {
 }
 
 // ---- sharing the app with others: the phone's own share list, or copying the message where there is none
-const SHARE_TEXT = url => `סידור תפילת שלמה (נוסח תימן שאמי), לפי היום בלוח העברי:
+// WhatsApp marks: *bold*, _italic_. The link comes early, so WhatsApp shows its picture (og:image in index.html).
+const SHARE_TEXT = url => `🕍 *תפילת שלמה*
+_סידור נוסח תימן שאמי, בטלפון_
+
+✨ פותח את התפילה של היום, ומסמן מה מוסיפים היום (יעלה ויבוא, עננו, על הניסים...)
+📖 דפי הסידור המקורי, כמו בספר
+📅 לוח שנה עברי וזמני היום לפי העיר שלך
+🆓 חינם, בלי הרשמה, עובד גם בלי אינטרנט
+
+👇 לפתיחה:
 ${url}
 
-אנדרואיד: לפתוח ב-Chrome ← שלוש נקודות ← "התקנת אפליקציה" או "הוספה למסך הבית".
-אייפון: לפתוח ב-Safari ← כפתור השיתוף ← "הוספה למסך הבית".
-בפעם הראשונה צריך אינטרנט, אחר כך עובד גם בלי.`;
+*איך מתקינים? (חצי דקה)*
+🤖 *אנדרואיד:* לפתוח ב-Chrome ← ללחוץ "התקן עכשיו" בראש המסך
+🍎 *אייפון:* לפתוח ב-Safari ← כפתור השיתוף ⬆️ ← "הוספה למסך הבית"`;
 
 function shareCard() {
   const url = new URL('./', location.href).href;
