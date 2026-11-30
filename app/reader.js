@@ -297,7 +297,7 @@ function fold(oldSpread, newSpread, dir) {
     if (two) B.firstElementChild.style.visibility = 'hidden';
     const backBox = two ? box(B.firstElementChild) : null;
     const draw = p => {
-      const e = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2; // ease in and out
+      const e = p; // 0 = the page before, 1 = the page after
       const f = L + (S - L) * e, end = Math.min(2 * f - L, R);
       front.style.clipPath = `inset(0 0 0 ${f - L}px)`;
       if (two) {
@@ -312,10 +312,11 @@ function fold(oldSpread, newSpread, dir) {
       cast.style.opacity = String(Math.min(1, 4 * e * (1 - e) + .15));
       if (aRight) aRight.style.visibility = end >= R - .5 ? 'hidden' : '';
     };
-    const ms = globalThis.__foldMs ?? 520, t0 = performance.now(); // (__foldMs: only to look at it slowly when checking)
+    const ms = 340, t0 = performance.now();
     const step = now => {
       const k = Math.min(1, (now - t0) / ms);
-      draw(fwd ? k : 1 - k);
+      const E = 1 - (1 - k) ** 3; // starts quickly, settles softly, in both directions
+      draw(fwd ? E : 1 - E);
       if (k < 1) requestAnimationFrame(step);
       else {
         for (const el of [aRight, front, back, backShade, cast]) el?.remove();
