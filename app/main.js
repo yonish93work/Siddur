@@ -24,7 +24,7 @@ const SCREENS = ['home', 'calendar', 'browse', 'settings'];
 
 // ---- settings, kept on the phone only
 // special = { date: 'YYYY-MM-DD', kind: 'avel' | 'chatan' | 'brit' }: a one-day change to the prayers (p. 68).
-const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true, look: 'light', chazara: true, turnStyle: 'slide' };
+const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true, look: 'light', chazara: true, turnStyle: 'fold' };
 const SPECIAL = { avel: 'בית האבל', chatan: 'חתן בבית הכנסת', brit: 'ברית מילה' };
 const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('settings') ?? '{}')); } catch { /* storage blocked: defaults */ }
@@ -641,7 +641,7 @@ function renderSettings() {
         check('keepAwake', 'מסך פעיל', 'המסך לא נכבה בזמן התפילה'),
         check('quiet', 'תזכורת למצב שקט', 'הודעה בפתיחת תפילה'),
         choose('turnStyle', 'מעבר דף', 'איך הדף מתחלף',
-          [['slide', 'גלישה'], ['book', 'דף של ספר'], ['none', 'בלי אפקט']]),
+          [['fold', 'דף מתקפל'], ['slide', 'גלישה'], ['book', 'דף מסתובב'], ['none', 'בלי אפקט']]),
         check('pageSound', 'צליל בהעברת דף', 'רחש עדין של דף נהפך'),
         check('chazara', 'חזרת הש״ץ', 'אחרי העמידה בשחרית ובמנחה, עם הקדושה ומודים דרבנן')),
       box('book', 'תצוגת הסידור',

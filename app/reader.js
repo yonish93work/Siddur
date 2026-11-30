@@ -227,6 +227,7 @@ function turn(oldSpread, newSpread, dir) {
   const style = state?.turnStyle ?? 'slide';
   if (style === 'none') return Promise.resolve();
   if (style === 'slide') return slide(oldSpread, newSpread, dir);
+  if (style === 'fold') return fold(oldSpread, newSpread, dir);
   const two = newSpread.children.length > 1;
   if (two && oldSpread.children.length > 1) return turnBook(oldSpread, newSpread, dir);
   return new Promise(resolve => {
@@ -265,6 +266,67 @@ function slide(oldSpread, newSpread, dir) {
   oldSpread.animate([{ transform: 'none', opacity: 1 }, { transform: `translateX(${leave})`, opacity: .5 }], { ...opts, fill: 'forwards' });
   const a = newSpread.animate([{ transform: `translateX(${enter})` }, { transform: 'none' }], opts);
   return a.finished.catch(() => {});
+}
+
+// Folding page: the free edge of the page lifts and folds over towards the spine (on the right, in a Hebrew book),
+// all flat, with a shadow along the fold. The flap shows the back of the paper, or with two pages side by side, the
+// next right-hand page, which lands exactly in its place. Going back plays the same movement in reverse.
+function fold(oldSpread, newSpread, dir) {
+  return new Promise(resolve => {
+    const host = $('r-pages'), hr = host.getBoundingClientRect();
+    const fwd = dir > 0;
+    const A = fwd ? oldSpread : newSpread, B = fwd ? newSpread : oldSpread; // before and after, going forward
+    const box = el => { const r = el.getBoundingClientRect(); return { x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height }; };
+    const two = A.children.length > 1 && B.children.length > 1;
+    // In the spread, the first page is the right one (Hebrew order); the page that turns is the left one.
+    const leafEl = A.lastElementChild, leaf = box(leafEl);
+    const L = leaf.x, S = leaf.x + leaf.w, R = two ? box(A.firstElementChild).x + box(A.firstElementChild).w : S;
+    const layer = (el, z) => {
+      const c = el.cloneNode(true); copyCanvas(el, c);
+      const b = box(el);
+      Object.assign(c.style, { position: 'absolute', left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, margin: 0, zIndex: z });
+      host.append(c); return c;
+    };
+    const div = (z, css) => { const d = document.createElement('div'); Object.assign(d.style, { position: 'absolute', pointerEvents: 'none', zIndex: z, ...css }); host.append(d); return d; };
+    const aRight = two ? layer(A.firstElementChild, 4) : null;
+    const front = layer(leafEl, 5);
+    const back = two ? layer(B.firstElementChild, 6) : div(6, { background: 'var(--page, #fff)', top: `${leaf.y}px`, height: `${leaf.h}px` });
+    const backShade = div(7, { top: `${leaf.y}px`, height: `${Math.max(leaf.h, back.offsetHeight)}px` });
+    const cast = div(3, { top: `${leaf.y}px`, height: `${leaf.h}px`, width: '28px', background: 'linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,.22))' });
+    A.style.visibility = 'hidden';
+    if (two) B.firstElementChild.style.visibility = 'hidden';
+    const backBox = two ? box(B.firstElementChild) : null;
+    const draw = p => {
+      const e = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2; // ease in and out
+      const f = L + (S - L) * e, end = Math.min(2 * f - L, R);
+      front.style.clipPath = `inset(0 0 0 ${f - L}px)`;
+      if (two) {
+        // The flap is the next right page, moved left by twice the distance of the fold from the spine.
+        const x = 2 * f - S;
+        back.style.left = `${x}px`;
+        back.style.clipPath = `inset(0 ${Math.max(0, x + backBox.w - end)}px 0 ${Math.max(0, f - x)}px)`;
+      } else Object.assign(back.style, { left: `${f}px`, width: `${Math.max(0, end - f)}px` });
+      Object.assign(backShade.style, { left: `${f}px`, width: `${Math.max(0, end - f)}px`,
+        background: 'linear-gradient(90deg, rgba(0,0,0,.28), rgba(0,0,0,.06) 18%, rgba(255,255,255,0) 45%, rgba(0,0,0,.10))' });
+      cast.style.left = `${f - 28}px`;
+      cast.style.opacity = String(Math.min(1, 4 * e * (1 - e) + .15));
+      if (aRight) aRight.style.visibility = end >= R - .5 ? 'hidden' : '';
+    };
+    const ms = globalThis.__foldMs ?? 520, t0 = performance.now(); // (__foldMs: only to look at it slowly when checking)
+    const step = now => {
+      const k = Math.min(1, (now - t0) / ms);
+      draw(fwd ? k : 1 - k);
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        for (const el of [aRight, front, back, backShade, cast]) el?.remove();
+        A.style.visibility = '';
+        if (two) B.firstElementChild.style.visibility = '';
+        resolve();
+      }
+    };
+    draw(fwd ? 0 : 1);
+    requestAnimationFrame(step);
+  });
 }
 
 // Two pages side by side (phone or tablet lying sideways): turned like a real book, around the spine in the middle.
