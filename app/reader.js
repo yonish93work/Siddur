@@ -41,10 +41,11 @@ let state = null, wakeLock = null;
 export function openReader(plan, options) {
   closeReader();
   const entries = [];
-  plan.segments.forEach((s, k) => s.pages.forEach(n => entries.push({ n, seg: k })));
+  plan.segments.forEach((s, k) => s.pages.forEach(n => entries.push({ n, seg: k, chazara: !!s.chazara })));
   // A reminder or a coloured box is shown where its page first appears.
   const seen = new Set();
-  for (const e of entries) { e.first = !seen.has(e.n); seen.add(e.n); }
+  // (The repetition of the Amida counts on its own: its pages get the reminders of the repetition.)
+  for (const e of entries) { const k = `${e.chazara}:${e.n}`; e.first = !seen.has(k); seen.add(k); }
 
   state = { plan, ...options, entries, at: 0, cache: new Map(), busy: false, pending: 0, zoom: 1 };
   $('r-title').textContent = plan.title;
@@ -90,9 +91,7 @@ async function show(i, dir, focus) {
     const d = document.createElement('div');
     d.className = 'page';
     d.style.width = `${sizes[k].w}px`;
-    // Same scale on every page; the page ends where its text ends (also when its last part is hidden today).
-    const [, T, , B] = cropOf(e.n), [t, b] = shown(e);
-    d.style.height = `${Math.round(sizes[k].h * (b - t) / (B - T))}px`;
+    d.style.height = `${sizes[k].h}px`;
     const label = s.idx.label(e.n);
     d.setAttribute('role', 'img');
     d.setAttribute('aria-label', label ? `עמוד ${label}` : `דף ${e.n} בקובץ`);
@@ -143,18 +142,19 @@ async function show(i, dir, focus) {
 }
 
 // The page sizes that fit the free screen area, keeping each page's shape (times the zoom).
+// The size of each page on the screen: as large as the free space allows, for the part of the page actually shown
+// (from its first printed line to its last, without what is hidden today). Side by side, both pages get one scale.
 function fit(list) {
   const host = $('r-pages');
   const W = host.clientWidth - 8, H = host.clientHeight - 8;
-  const ratios = list.map(e => { const c = cropOf(e.n); return (c[2] - c[0]) / (c[3] - c[1]); });
-  const totalRatio = ratios.reduce((a, b) => a + b, 0);
-  const h = Math.min(H, W / totalRatio) * state.zoom;
-  return ratios.map(r => ({ w: Math.floor(h * r), h: Math.floor(h) }));
+  const parts = list.map(e => { const c = cropOf(e), [t, b, cut] = shown(e); return { w: c[2] - c[0], h: b - t - cutLength(cut) }; });
+  const scale = Math.min(W / parts.reduce((a, p) => a + p.w, 0), H / Math.max(...parts.map(p => p.h))) * state.zoom;
+  return parts.map(p => ({ w: Math.floor(p.w * scale), h: Math.floor(p.h * scale) }));
 }
 
 async function drawPage(e, size) {
   const s = state;
-  const key = `${e.n}:${size.w}:${e.first ? 1 : 0}`;
+  const key = `${e.n}:${size.w}:${e.first ? 1 : 0}:${e.chazara ? 1 : 0}`;
   if (s.cache.has(key)) {
     const job = s.cache.get(key);
     s.cache.delete(key); s.cache.set(key, job); // most recently used goes last
@@ -163,7 +163,7 @@ async function drawPage(e, size) {
   const job = (async () => {
     const pdf = await loadPdf();
     const page = await pdf.getPage(e.n);
-    const [l, , r] = cropOf(e.n), [t, b] = shown(e);
+    const [l, , r] = cropOf(e), [t, b, cut] = shown(e);
     // Sharper than the screen, so zooming in with two fingers stays readable; capped to spare memory.
     const px = Math.min(size.w * Math.min(devicePixelRatio || 1, 3) * (s.zoom > 1 ? 1 : 1.25), 2600);
     const scale = px / (r - l);
@@ -181,16 +181,29 @@ async function drawPage(e, size) {
     };
     // Side notes that sit inside the text column are covered in the page colour (setting: "הערות בשולי הדף").
     // (An addition said today that is printed in the margin, like "בעשי"ת לעילא לעילא" in the Ten Days, stays.)
-    const keep = s.plan.keep?.get(e.n) ?? [];
+    const L = layerOf(e), keep = L.keep?.get(e.n) ?? [];
     const meets = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
     if (!s.margins) fill(s.crops[e.n - 1][6].filter(b => !keep.some(k => meets(b, k))), '#fff', 'source-over');
     if (e.first) {
       // What is not said today: hidden in the page colour (the default), grey, or left as printed.
       const hide = s.notToday ?? 'hide';
-      fill(s.plan.skips?.get(e.n), hide === 'hide' ? '#fff' : hide === 'grey' ? SKIP : null, hide === 'hide' ? 'source-over' : 'multiply');
-      fill(s.plan.marks?.get(e.n), SAY_COLORS[s.sayColor ?? 'yellow'], 'multiply');
+      fill(L.skips?.get(e.n), hide === 'hide' ? '#fff' : hide === 'grey' ? SKIP : null, hide === 'hide' ? 'source-over' : 'multiply');
+      fill(L.marks?.get(e.n), SAY_COLORS[s.sayColor ?? 'yellow'], 'multiply');
     }
-    return canvas;
+    if (!cut.length) return canvas;
+    // Parts hidden today in the middle of the page are cut out, so the text that is said fills the screen.
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = Math.round((b - t - cutLength(cut)) * scale);
+    const octx = out.getContext('2d', { alpha: false });
+    let from = t, to = 0;
+    for (const [y0, y1] of [...cut, [b, b]]) {
+      const hgt = Math.round((y0 - from) * scale);
+      if (hgt > 0) octx.drawImage(canvas, 0, Math.round((from - t) * scale), canvas.width, hgt, 0, to, canvas.width, hgt);
+      to += hgt; from = y1;
+    }
+    canvas.width = canvas.height = 0;
+    return out;
   })();
   s.cache.set(key, job);
   while (s.cache.size > 8) {
@@ -308,9 +321,9 @@ const FRAME = [0, 30, 0, 806];
 // The top and bottom actually shown, in PDF points: from the first printed line to the last one, leaving out a part
 // at the top or the bottom that is hidden today (a wide hidden box reaching the edge of the print).
 function shown(e) {
-  const c = state.crops[e.n - 1], [l, , r] = cropOf(e.n);
+  const c = state.crops[e.n - 1], [l, , r] = cropOf(e);
   let t = c[1], b = c[3];
-  const hidden = e.first && (state.notToday ?? 'hide') === 'hide' ? state.plan.skips?.get(e.n) ?? [] : [];
+  const hidden = e.first && (state.notToday ?? 'hide') === 'hide' ? layerOf(e).skips?.get(e.n) ?? [] : [];
   const wide = hidden.filter(h => h[2] - h[0] >= (r - l) * 0.5);
   for (let changed = true; changed;) {
     changed = false;
@@ -319,14 +332,27 @@ function shown(e) {
       if (h[1] <= t + 14 && h[3] > t && h[3] < b - 40) { t = h[3]; changed = true; }
     }
   }
-  return [t, b];
+  // Wide hidden parts in between (the Kedusha in the silent Amida, זכרנו outside the Ten Days...): cut out, keeping a
+  // small gap. Never where something said today is painted.
+  const said = layerOf(e).marks?.get(e.n) ?? [];
+  const cut = [];
+  for (const h of wide.filter(h => h[2] - h[0] >= (r - l) * 0.8).map(h => [Math.max(h[1], t) + 5, Math.min(h[3], b) - 5]).sort((x, y) => x[0] - y[0])) {
+    if (h[1] - h[0] < 14 || said.some(m => m[1] < h[1] && m[3] > h[0])) continue;
+    const last = cut.at(-1);
+    if (last && h[0] <= last[1] + 10) last[1] = Math.max(last[1], h[1]); else cut.push(h);
+  }
+  return [t, b, cut];
 }
-function cropOf(n) {
-  const c = state.crops[n - 1];
+const cutLength = cut => cut.reduce((a, [y0, y1]) => a + (y1 - y0), 0);
+// The reminders and boxes of an entry: those of the chazan's repetition on its pages, otherwise the plan's own.
+const layerOf = e => (e.chazara && state.plan.chazara) || state.plan;
+
+function cropOf(e) {
+  const n = e.n, c = state.crops[n - 1];
   if (state.margins) return c;
   // Sideways: exactly the text column (so no side note peeks in), widened for an addition said today that is
   // printed in the margin. Up and down: the same frame on every page.
-  const keep = (state.plan.keep?.get(n) ?? []).filter(k => k[2] <= 70 || k[0] >= 526); // only those in a margin
+  const keep = (layerOf(e).keep?.get(n) ?? []).filter(k => k[2] <= 70 || k[0] >= 526); // only those in a margin
   const l = Math.min(c[4], ...keep.map(k => k[0] - 2)), r = Math.max(c[5], ...keep.map(k => k[2] + 2));
   return [Math.max(0, l), Math.min(FRAME[1], c[1]), r, Math.max(FRAME[3], c[3])];
 }
@@ -342,7 +368,7 @@ function updateBars(list) {
   $('r-prog').style.width = `${Math.round(at / s.entries.length * 100)}%`;
   $('r-prev').disabled = s.at === 0;
   $('r-next').disabled = s.at + step() >= s.entries.length;
-  const notes = list.filter(e => e.first).flatMap(e => s.plan.notes?.get(e.n) ?? []);
+  const notes = list.filter(e => e.first).flatMap(e => layerOf(e).notes?.get(e.n) ?? []);
   const box = $('r-notes');
   box.replaceChildren(...notes.map(t => Object.assign(document.createElement('div'), { textContent: t })));
   box.hidden = !notes.length;

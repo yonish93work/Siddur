@@ -8,6 +8,9 @@ import { upcomingParsha, FAST_NAMES } from './calendar.js';
 import { HIGHLIGHTS } from './highlights.js';
 
 const seg = (title, from, to = from, why = '') => ({ title, from: String(from), to: String(to), why });
+// The Amida, then the chazan's repetition of the same pages (the reader shows what belongs to each: the Kedusha,
+// Modim deRabbanan and Birkat Kohanim only in the repetition; Aneinu in its own place in each). Arvit has none.
+const amida = (from, to) => [seg('עמידה', from, to), { ...seg('חזרת הש"ץ', from, to, 'הש"ץ חוזר על העמידה'), chazara: true }];
 
 // Psalm of the day, pp. 87-90. The psalm on top of p. 87 is said every day.
 const DAY_PSALM = [['87', '87'], ['87', '88'], ['88', '88'], ['88', '89'], ['89', '90'], ['90', '90']];
@@ -58,8 +61,8 @@ export function shacharit(i) {
   if (i.fast === 'av') { // p. 43: Haazinu (p. 726) instead of the Song of the Sea
     s.push(seg('סדר הנהגת הבקר ופסוקי דזמרה', '17', '43'));
     s.push(seg('שירת האזינו', '726', '728', 'תשעה באב: במקום שירת הים'));
-    s.push(seg('המשך שחרית ועמידה', '45', '66'));
-  } else s.push(seg('סדר הנהגת הבקר, פסוקי דזמרה, שמע ועמידה', '17', '66'));
+    s.push(seg('המשך שחרית', '45', '54'), ...amida('55', '66'));
+  } else s.push(seg('סדר הנהגת הבקר, פסוקי דזמרה ושמע', '17', '54'), ...amida('55', '66'));
   if (i.ayt && i.fast !== 'av') s.push(seg('אבינו מלכנו', '67', '68', 'עשרת ימי תשובה'));
 
   if (i.fast === 'av') { // p. 487
@@ -152,7 +155,7 @@ export function mincha(i, { adjacent = false } = {}) {
     s.push(seg('למנצח, קטורת ואשרי', '105', '109'));
     s.push(seg('הוצאת ספר תורה וקריאה', '452', '455', 'תשעה באב'));
     s.push(seg('הפטרה לתשעה באב וברכותיה', '456', '457א', 'תשעה באב'));
-    s.push(seg('חצי קדיש ועמידה', '109', '121'));
+    s.push(seg('חצי קדיש', '109'), ...amida('110', '121'));
     s.push(seg('נחמות', '526', '531', 'אחרי חזרת הש"ץ'));
     s.push(seg('קדיש ועלינו', '125', '126'));
     return s;
@@ -165,8 +168,8 @@ export function mincha(i, { adjacent = false } = {}) {
       s.push(seg('הוצאת ספר תורה וקריאה', '452', '455', 'תענית ציבור'));
       s.push(seg('הכנסת ספר תורה', '457א', '457א', 'תענית ציבור'));
     }
-    s.push(seg('חצי קדיש ועמידה', '109', '121'));
-  } else s.push(seg('מנחה ועמידה', '105', '121'));
+    s.push(seg('חצי קדיש', '109'), ...amida('110', '121'));
+  } else s.push(seg('למנצח, קטורת ואשרי', '105', '109'), ...amida('110', '121'));
   if (i.ayt) s.push(seg('אבינו מלכנו', '121', '122', 'עשרת ימי תשובה'));
   const tachanun = !i.noTachanunMincha && !adjacent;
   if (tachanun) s.push(seg('תחנון', '123', '124'));
@@ -214,7 +217,8 @@ const PREP = { roshChodesh: 'ביום ראש החודש הזה', pesach: 'ביו
 
 // [{ page, text, marks }] for one prayer on one day. "page" may be null for a general note;
 // "marks" names the boxes in highlights.js to paint yellow on that page.
-export function reminders(prayer, i) {
+// chazara: for the pages of the chazan's repetition instead of the silent Amida.
+export function reminders(prayer, i, { chazara = false } = {}) {
   const out = [];
   const add = (page, text) => out.push({ page: page === null ? null : String(page), text, marks: [], skips: [] });
   const known = m => HIGHLIGHTS[prayer]?.[m];
@@ -251,11 +255,12 @@ export function reminders(prayer, i) {
   if (i.ayt) mark('michamocha', 'מי כמוך אב הרחמן');
   if (i.ayt) mark('kadosh', 'המלך הקדוש');
   if (prayer === 'arvit' && (i.afterShabbat || i.afterYomTov)) mark('havdala', 'אתה חוננתנו (מוצאי שבת)');
-  if (i.fast && prayer !== 'arvit') mark('aneinuChazan', 'ש"ץ: עננו ברכה בפני עצמה (בחזרה)');
+  // Aneinu: in the silent Amida in שומע תפלה; in the repetition as a blessing of its own, between גואל and רופא (p. 457א).
+  if (i.fast && prayer !== 'arvit' && chazara) mark('aneinuChazan', 'עננו: ברכה בפני עצמה בחזרת הש"ץ');
   mark(i.barech ? 'barech' : 'barchenu', i.barech ? 'ברך עלינו (חורף)' : 'ברכנו (קיץ)', i.barech ? 'barchenu' : 'barech');
   if (i.ayt) mark('mishpat', 'המלך המשפט');
   if (i.fast === 'av') mark('nachem', 'נחם במקום תשכון');
-  if (i.fast) mark('aneinu', prayer === 'arvit' ? 'עננו (בלחש), לפי ההוראה בעמוד 143' : 'עננו (בלחש)');
+  if (i.fast && !chazara) mark('aneinu', prayer === 'arvit' ? 'עננו (בלחש), לפי ההוראה בעמוד 143' : 'עננו (בלחש)');
   if (i.roshChodesh || i.cholHamoed) {
     const what = [i.roshChodesh && PREP.roshChodesh, i.cholHamoed && PREP[i.cholHamoed]].filter(Boolean).join(' / ');
     const noRepeat = prayer === 'arvit' && i.roshChodesh ? ' (שכח בליל ראש חודש: לא חוזר)' : ' (שכח: חוזר)';
@@ -265,7 +270,7 @@ export function reminders(prayer, i) {
   }
   if (i.chanukah) mark('nissimChanukah', 'על הניסים לחנוכה', prayer === 'arvit' ? [] : 'nissimPurimColumn');
   if (i.purim) mark('nissimPurim', 'על הניסים לפורים', prayer === 'arvit' ? [] : 'nissimChanukahColumn');
-  if (i.fast && prayer === 'mincha') mark('kohanim', 'ברכת כהנים לתענית ציבור');
+  if (i.fast && prayer === 'mincha' && chazara) mark('kohanim', 'ברכת כהנים לתענית ציבור');
   if (i.ayt) mark('ketov', 'וכתוב לחיים טובים');
   if (i.ayt) mark('sefer', 'ובספר חיים');
 
@@ -298,7 +303,7 @@ export function reminders(prayer, i) {
     if (i.chanukah) add(null, `חנוכה, נר ${i.chanukah}: הדלקת נרות בעמוד 365`);
     if (i.megillah) add(null, 'קריאת המגילה: עמוד 387');
   }
-  hideTheRest(prayer, i, out);
+  hideTheRest(prayer, i, out, chazara ? ['kedusha', 'modimDerabanan', 'kohanimNote', 'kohanimDaily'] : []);
   return out;
 }
 
@@ -307,9 +312,9 @@ export function reminders(prayer, i) {
 // Pairs that always have one side said (tal/geshem, barech/barchenu) and the lines inside יעלה ויבוא are already
 // handled above; על הניסים is handled here as a whole.
 const PAIRED = new Set(['tal', 'geshem', 'barech', 'barchenu', 'yaanecha', 'tefilaLeDavid', 'yaaleRoshChodesh', 'yaalePesach', 'yaaleSukkot']);
-function hideTheRest(prayer, i, out) {
+function hideTheRest(prayer, i, out, shown = []) {
   const H = HIGHLIGHTS[prayer] ?? {};
-  const used = new Set(out.flatMap(r => [...r.marks, ...r.skips]));
+  const used = new Set([...out.flatMap(r => [...r.marks, ...r.skips]), ...shown]);
   const keys = Object.keys(H).filter(k => !PAIRED.has(k) && !k.startsWith('nissim') && !k.startsWith('psalm') && !used.has(k));
   if (!i.chanukah && !i.purim) keys.push(...['nissimGeneral', 'nissimChanukah', 'nissimPurim'].filter(k => H[k] && !omittedPages(prayer, i).includes(H[k][0])));
   // The psalms of the other weekdays, on the pages of today's psalm (p. 87, today's pages, and p. 90 for הושיענו).

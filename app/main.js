@@ -24,7 +24,7 @@ const SCREENS = ['home', 'calendar', 'browse', 'settings'];
 
 // ---- settings, kept on the phone only
 // special = { date: 'YYYY-MM-DD', kind: 'avel' | 'chatan' | 'brit' }: a one-day change to the prayers (p. 68).
-const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true, look: 'light' };
+const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true, look: 'light', chazara: true };
 const SPECIAL = { avel: 'בית האבל', chatan: 'חתן בבית הכנסת', brit: 'ברית מילה' };
 const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('settings') ?? '{}')); } catch { /* storage blocked: defaults */ }
@@ -85,30 +85,39 @@ function prayerPlan(prayer, civil) {
   const d = prayerDate(prayer, civil), info = infoFor(prayer, civil);
   const omit = omittedPages(prayer, info).map(l => idx.first(l));
   const segments = PRAYERS[prayer].build(info, { adjacent: settings.adjacent })
+    .filter(s => !s.chazara || settings.chazara)
     .map(s => ({ ...s, pages: idx.range(s.from, s.to).filter(n => !omit.includes(n)) })).filter(s => s.pages.length);
-  const notes = new Map(), marks = new Map(), skips = new Map(), general = [];
-  const paint = (map, list) => {
-    for (const m of list) {
-      const [page, rects] = HIGHLIGHTS[prayer][m];
-      const p = idx.first(page);
-      map.set(p, [...(map.get(p) ?? []), ...rects]);
+  const allPages = new Set(segments.flatMap(s => s.pages));
+  // What to remind, paint and hide on each page: once for the silent Amida (and the rest of the prayer), and once
+  // for the pages of the chazan's repetition.
+  const layer = list => {
+    const notes = new Map(), marks = new Map(), skips = new Map(), general = [];
+    const paint = (map, keys) => {
+      for (const m of keys) {
+        const [page, rects] = HIGHLIGHTS[prayer][m];
+        const p = idx.first(page);
+        map.set(p, [...(map.get(p) ?? []), ...rects]);
+      }
+    };
+    for (const r of list) {
+      if (!r.page) { general.push(r.text); continue; }
+      const n = idx.first(r.page);
+      if (r.text) notes.set(n, [...(notes.get(n) ?? []), r.text]);
+      paint(marks, r.marks);
+      paint(skips, r.skips ?? []);
     }
+    // Passages of other days, and printed instructions the app follows by itself (logic/conditional.js).
+    const { hide, keep } = dayBoxes(info, idx, allPages);
+    for (const [n, rects] of hide) skips.set(n, [...(skips.get(n) ?? []), ...rects]);
+    for (const [n, rects] of marks) keep.set(n, [...(keep.get(n) ?? []), ...rects]);
+    return { notes, marks, skips, keep, general };
   };
-  for (const r of reminders(prayer, info)) {
-    if (!r.page) { general.push(r.text); continue; }
-    const n = idx.first(r.page);
-    if (r.text) notes.set(n, [...(notes.get(n) ?? []), r.text]);
-    paint(marks, r.marks);
-    paint(skips, r.skips ?? []);
-  }
-  // Passages of other days, and printed instructions the app follows by itself (logic/conditional.js).
-  const { hide, keep } = dayBoxes(info, idx, new Set(segments.flatMap(s => s.pages)));
-  for (const [n, rects] of hide) skips.set(n, [...(skips.get(n) ?? []), ...rects]);
-  for (const [n, rects] of marks) keep.set(n, [...(keep.get(n) ?? []), ...rects]);
+  const { notes, marks, skips, keep, general } = layer(reminders(prayer, info));
+  const chazara = layer(reminders(prayer, info, { chazara: true }));
   const anchors = ANCHORS.map(([l, name]) => [idx.first(l), name]);
   const night = prayer === 'arvit';
   const t = dayTitles(info).filter(x => !x.includes('בעומר') && x !== 'ערב שבת');
-  return { title: `${PRAYERS[prayer].name}${t.length ? ` · ${t[0]}` : ''}`, sub: `${night ? 'ליל ' : ''}${heb(d)}`, segments, notes, marks, skips, keep, general, info, anchors };
+  return { title: `${PRAYERS[prayer].name}${t.length ? ` · ${t[0]}` : ''}`, sub: `${night ? 'ליל ' : ''}${heb(d)}`, segments, notes, marks, skips, keep, general, info, anchors, chazara };
 }
 
 // ---- "continue where I stopped": the last place read, kept on the phone for a few hours
@@ -631,7 +640,8 @@ function renderSettings() {
       box('phone', 'בזמן התפילה',
         check('keepAwake', 'מסך פעיל', 'המסך לא נכבה בזמן התפילה'),
         check('quiet', 'תזכורת למצב שקט', 'הודעה בפתיחת תפילה'),
-        check('pageSound', 'צליל בהעברת דף', 'רחש עדין של דף נהפך')),
+        check('pageSound', 'צליל בהעברת דף', 'רחש עדין של דף נהפך'),
+        check('chazara', 'חזרת הש״ץ', 'אחרי העמידה בשחרית ובמנחה, עם הקדושה ומודים דרבנן')),
       box('book', 'תצוגת הסידור',
         choose('sayColor', 'סימון מה שאומרים היום', 'למשל "משיב הרוח" או "ברך עלינו"',
           [['yellow', 'צהוב'], ['green', 'ירוק'], ['blue', 'כחול'], ['pink', 'ורוד'], ['none', 'בלי צבע']]),

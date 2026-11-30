@@ -22,6 +22,10 @@ export const HIGHLIGHTS = {
     yaaleRoshChodesh: ['@63', [[90, 555, 510, 588]]], yaalePesach: ['@63', [[90, 585, 510, 617]]], yaaleSukkot: ['@63', [[90, 613, 510, 646]]],
     ...prefix(NISSIM(65, 644, 790)),
     ketov: ['@66', [[140, 136, 456, 161]]], sefer: ['@67', [FULL(274, 316)]],
+    // Said only in the chazan's repetition (חזרת הש"ץ): the Kedusha box (p. 56), Modim deRabbanan (p. 63), and Birkat
+    // Kohanim with the instruction before רצה (pp. 62, 65). Measured 2026-11-30.
+    kedusha: ['@57', [[54, 68, 541, 408]]], modimDerabanan: ['@64', [[70, 212, 270, 574]]],
+    kohanimNote: ['@63', [FULL(155, 196)]], kohanimDaily: ['@66', [FULL(266, 798)]],
     // Skipped on days without Tachanun (pp. 82, 86)
     yaanecha: ['@92', [FULL(497, 795)]], tefilaLeDavid: ['@96', [FULL(68, 530)]],
     // The psalm of each weekday, pp. 87-90 (0 = Sunday), from its heading to its "הושיענו" line. Measured 2026-11-27.
@@ -41,6 +45,7 @@ export const HIGHLIGHTS = {
     yaale: ['@128', [FULL(375, 772)]],
     yaaleRoshChodesh: ['@128', [[90, 555, 510, 588]]], yaalePesach: ['@128', [[90, 585, 510, 617]]], yaaleSukkot: ['@128', [[90, 613, 510, 646]]],
     ...prefix(NISSIM(130, 638, 780)),
+    kedusha: ['@122', [[54, 68, 541, 374]]], modimDerabanan: ['@129', [[70, 214, 270, 576]]],
     kohanim: ['@131', [FULL(292, 556)]], ketov: ['@131', [[133, 139, 462, 165]]], sefer: ['@132', [FULL(70, 112)]],
   },
   arvit: {

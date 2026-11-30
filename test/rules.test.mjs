@@ -107,11 +107,11 @@ test('omer', () => {
 test('mincha routes', () => {
   const route = i => PRAYERS.mincha.build(i).map(s => `${s.from}-${s.to}`).join(' ');
   const weekdayIn = (from, test) => { let d = from; while (!test(d)) d = d.next(); return c.dayInfo(d); };
-  assert.match(route(c.dayInfo(c.fastDates(5787).gedalia)), /^17-20 105-109 452-457א 109-121 121-122 123-124 125-125/);
-  assert.match(route(c.dayInfo(c.fastDates(5788).tammuz)), /^17-20 105-109 452-455 457א-457א 109-121 123-124/);
-  assert.match(route(c.dayInfo(c.fastDates(5787).av)), /^526-526 105-109 452-455 456-457א 109-121 526-531/);
+  assert.match(route(c.dayInfo(c.fastDates(5787).gedalia)), /^17-20 105-109 452-457א 109-109 110-121 110-121 121-122 123-124 125-125/);
+  assert.match(route(c.dayInfo(c.fastDates(5788).tammuz)), /^17-20 105-109 452-455 457א-457א 109-109 110-121 110-121 123-124/);
+  assert.match(route(c.dayInfo(c.fastDates(5787).av)), /^526-526 105-109 452-455 456-457א 109-109 110-121 110-121 526-531/);
   const plain = weekdayIn(new HDate(9, m.CHESHVAN, 5787), d => c.weekday(d) === 2);
-  assert.match(route(plain), /^105-121 123-124 125-125 126-126 127-128/);
+  assert.match(route(plain), /^105-109 110-121 110-121 123-124 125-125 126-126 127-128/);
   assert.ok(!has('mincha', plain, 'תחנון', { adjacent: true }));
   const esther = c.dayInfo(c.fastDates(5787).esther);
   assert.ok(!has('mincha', esther, 'תחנון'));
@@ -204,4 +204,19 @@ test('passages of other days point at real pages', async () => {
     for (const [x0, y0, x1, y1] of c.rects) assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 595 && y1 <= 842 && x1 > x0 && y1 > y0, `${c.what}: box outside the page`);
     assert.equal(typeof c.when(c.when.length ? {} : {}), 'boolean', `${c.what}: when() must answer yes or no`);
   }
+});
+
+test('the chazan repetition: Kedusha and Modim deRabbanan only there, Aneinu in its own place in each', () => {
+  const fast = c.dayInfo(c.fastDates(5787).tevet), plain = c.dayInfo(new HDate(9, m.CHESHVAN, 5787));
+  for (const p of ['shacharit', 'mincha']) {
+    const segs = PRAYERS[p].build(plain);
+    assert.equal(segs.filter(s => s.chazara).length, 1, p + ': one repetition');
+    const hidden = (i, o) => new Set(reminders(p, i, o).flatMap(r => r.skips));
+    const said = (i, o) => new Set(reminders(p, i, o).flatMap(r => r.marks));
+    assert.ok(hidden(plain).has('kedusha') && hidden(plain).has('modimDerabanan'), p + ': silent Amida hides the chazan-only parts');
+    assert.ok(!hidden(plain, { chazara: true }).has('kedusha') && !hidden(plain, { chazara: true }).has('modimDerabanan'), p + ': repetition shows them');
+    assert.ok(said(fast).has('aneinu') && !said(fast).has('aneinuChazan'), p + ': silent Amida: Aneinu in שומע תפלה');
+    assert.ok(said(fast, { chazara: true }).has('aneinuChazan') && !said(fast, { chazara: true }).has('aneinu'), p + ': repetition: Aneinu as its own blessing');
+  }
+  assert.ok(!PRAYERS.arvit.build(plain).some(s => s.chazara), 'no repetition in Arvit');
 });
