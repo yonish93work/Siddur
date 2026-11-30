@@ -27,6 +27,7 @@ export const CONDITIONAL = [
 
   // ---- other days
   { page: '@35', rects: [W(722, 800)], when: i => !!i.cholHamoed, what: 'Chol Hamoed in ברוך שאמר (p. 37)' },
+  { page: '@116', rects: [W(778, 801)], when: i => !!i.fast && i.fast !== 'av', what: '"on a public fast say the Akeida" (p. 105)' },
   { page: '@100', rects: [W(460, 542)], when: i => occasionPsalms(i).length > 0, what: 'psalm of the occasion: instruction (p. 90)' },
   { page: '@160', rects: [W(196, 256)], when: i => !!i.megillah, what: 'Purim night: instruction (p. 148)' },
   { page: '@160', rects: [[20, 256, 533, 800]], when: i => !!(i.afterShabbat || i.megillah), what: 'Motzaei Shabbat: Kaddish, שובה, ויהי נועם (p. 148)' },

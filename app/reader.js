@@ -90,7 +90,9 @@ async function show(i, dir, focus) {
     const d = document.createElement('div');
     d.className = 'page';
     d.style.width = `${sizes[k].w}px`;
-    d.style.height = `${sizes[k].h}px`;
+    // Same scale on every page; the page ends where its text ends (also when its last part is hidden today).
+    const [, T, , B] = cropOf(e.n), [t, b] = shown(e);
+    d.style.height = `${Math.round(sizes[k].h * (b - t) / (B - T))}px`;
     const label = s.idx.label(e.n);
     d.setAttribute('role', 'img');
     d.setAttribute('aria-label', label ? `עמוד ${label}` : `דף ${e.n} בקובץ`);
@@ -161,7 +163,7 @@ async function drawPage(e, size) {
   const job = (async () => {
     const pdf = await loadPdf();
     const page = await pdf.getPage(e.n);
-    const [l, t, r, b] = cropOf(e.n);
+    const [l, , r] = cropOf(e.n), [t, b] = shown(e);
     // Sharper than the screen, so zooming in with two fingers stays readable; capped to spare memory.
     const px = Math.min(size.w * Math.min(devicePixelRatio || 1, 3) * (s.zoom > 1 ? 1 : 1.25), 2600);
     const scale = px / (r - l);
@@ -299,8 +301,26 @@ function place(leaf, like) {
 }
 
 // The part of the page shown. Without side notes (the default) every page gets the same frame, so the text stays
-// the same size from page to page; the frame grows only where a page prints beyond it.
-const FRAME = [0, 16, 0, 812];
+// the same size from page to page; the frame grows only where a page prints beyond it. Most pages print from about
+// 33 to 795-805 points.
+const FRAME = [0, 30, 0, 806];
+
+// The top and bottom actually shown, in PDF points: from the first printed line to the last one, leaving out a part
+// at the top or the bottom that is hidden today (a wide hidden box reaching the edge of the print).
+function shown(e) {
+  const c = state.crops[e.n - 1], [l, , r] = cropOf(e.n);
+  let t = c[1], b = c[3];
+  const hidden = e.first && (state.notToday ?? 'hide') === 'hide' ? state.plan.skips?.get(e.n) ?? [] : [];
+  const wide = hidden.filter(h => h[2] - h[0] >= (r - l) * 0.5);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const h of wide) {
+      if (h[3] >= b - 14 && h[1] < b && h[1] > t + 40) { b = h[1]; changed = true; }
+      if (h[1] <= t + 14 && h[3] > t && h[3] < b - 40) { t = h[3]; changed = true; }
+    }
+  }
+  return [t, b];
+}
 function cropOf(n) {
   const c = state.crops[n - 1];
   if (state.margins) return c;

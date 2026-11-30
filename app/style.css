@@ -338,7 +338,8 @@ body.sky-light .icon { color: #14294d; border-color: rgba(20, 41, 77, .35); back
 .rnotes div::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #e2b453; flex: none; }
 .rpages { position: relative; flex: 1; min-height: 0; overflow: hidden; perspective: 2200px; touch-action: pan-y pinch-zoom; }
 .rpages.zoomed { overflow: auto; touch-action: auto; perspective: none; }
-.spread { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+/* Pages start at the top (a page may be shorter than another: it ends where its text ends). */
+.spread { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 4px; }
 .rpages.zoomed .spread { position: relative; inset: auto; width: max-content; min-width: 100%; min-height: 100%; padding: 4px; margin: 0 auto; }
 .page { background: var(--page); position: relative; overflow: hidden; box-shadow: 0 12px 26px -10px rgba(40, 20, 5, .5); flex: none; border-radius: 6px; }
 .spread .page + .page { box-shadow: 0 12px 26px -10px rgba(40, 20, 5, .5), inset -8px 0 12px -10px rgba(0, 0, 0, .35); }
