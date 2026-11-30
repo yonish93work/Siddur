@@ -534,19 +534,18 @@ function renderCalendar() {
 // ---- sharing the app with others: the phone's own share list, or copying the message where there is none
 // WhatsApp marks: *bold*, _italic_. The link comes early, so WhatsApp shows its picture (og:image in index.html).
 const SHARE_TEXT = url => `🕍 *תפילת שלמה*
-_סידור נוסח תימן שאמי, בטלפון_
+_סידור נוסח תימן שאמי_
 
-✨ פותח את התפילה של היום, ומסמן מה מוסיפים היום (יעלה ויבוא, עננו, על הניסים...)
-📖 דפי הסידור המקורי, כמו בספר
+פותח את התפילה של היום, ומציג תפילה של "היום" (יעלה ויבוא, עננו, על הניסים...)
+📖 דפי הסידור המקורי.
 📅 לוח שנה עברי וזמני היום לפי העיר שלך
 🆓 חינם, בלי הרשמה, עובד גם בלי אינטרנט
 
 👇 לפתיחה:
 ${url}
-
-*איך מתקינים? (חצי דקה)*
-🤖 *אנדרואיד:* לפתוח ב-Chrome ← ללחוץ "התקן עכשיו" בראש המסך
-🍎 *אייפון:* לפתוח ב-Safari ← כפתור השיתוף ⬆️ ← "הוספה למסך הבית"`;
+*איך מתקינים?*
+ *אנדרואיד:* לפתוח ב-Chrome ← ללחוץ "התקן עכשיו"
+ *אייפון:* לפתוח ב-Safari ← כפתור השיתוף ⬆️ ← "הוספה למסך הבית"`;
 
 function shareCard() {
   const url = new URL('./', location.href).href;
