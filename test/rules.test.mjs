@@ -236,3 +236,45 @@ test('no page twice in a row (e.g. p. 90 on Friday), for 20 years', async () => 
     }
   }
 });
+
+test('quick access: always 8 buttons, the right seasonal ones, for 20 years (Israel and abroad)', async () => {
+  const { quickTiles, seasonalTiles, FIXED, LAST } = await import('../app/logic/tiles.js');
+  const start = new HDate(1, m.TISHREI, 5787).abs();
+  const dropped = {};
+  for (const il of [true, false]) for (let a = start; a < start + 365 * 20; a++) {
+    const d = new HDate(a), i = c.dayInfo(d, { il }), next = c.dayInfo(new HDate(a + 1), { il });
+    for (const part of ['night', 'day']) {
+      const t = quickTiles(d, part, { il }), s = seasonalTiles(d, part, { il }), at = `${d} ${part}${il ? '' : ' abroad'}`;
+      assert.equal(t.length, 8, at);
+      assert.equal(new Set(t).size, 8, `${at}: a button twice`);
+      for (const k of [...FIXED, ...LAST]) assert.ok(t.includes(k), `${at}: ${k} missing`);
+      // a seasonal button takes the place of לימוד first, then of מעגל החיים
+      if (s.length === 0) assert.ok(t.includes('limud') && t.includes('chaim'), at);
+      if (s.length === 1) assert.ok(!t.includes('limud') && t.includes('chaim'), at);
+      if (s.length >= 2) assert.ok(!t.includes('limud') && !t.includes('chaim'), at);
+      for (const k of s.slice(2)) dropped[k] = (dropped[k] ?? 0) + 1;
+      const tonight = part === 'night' ? i : next;
+      // what cannot wait is always there
+      if (tonight.chanukah) assert.ok(t.includes('candles'), `${at}: Chanukah lights`);
+      if (i.megillah) assert.ok(t.includes('megillah'), `${at}: Megillah`);
+      if (i.fast === 'av') assert.ok(t.includes('eicha'), `${at}: Eicha`);
+      if (part === 'night' && i.weekday === 0 && !i.holy && !i.chanukah && !i.megillah && i.fast !== 'av') assert.ok(t.includes('havdalah'), `${at}: Havdalah after Shabbat`);
+      if (part === 'night' && i.afterYomTov && !i.holy) assert.ok(s.includes('havdalah'), `${at}: Havdalah after Yom Tov`);
+      if (part === 'night' && i.holy) assert.ok(!s.some(k => ['havdalah', 'omer', 'levana'].includes(k)), `${at}: nothing for a holy night`);
+      // Shir HaShirim on Friday in the daytime, when nothing more needed takes its place
+      if (i.weekday === 5 && part === 'day' && !i.holy) assert.ok(s.includes('shir'), `${at}: Shir HaShirim`);
+      if (i.weekday === 5 && part === 'day' && s.length <= 2 && !i.holy) assert.ok(t.includes('shir'), `${at}: Shir HaShirim shown`);
+      if (i.weekday !== 5 || part === 'night') assert.ok(!t.includes('shir'), `${at}: Shir HaShirim only on Friday`);
+    }
+  }
+  // The night after a Tisha B'Av put off to Sunday: Havdalah over wine.
+  let years = 0;
+  for (let y = 5787; y < 5807; y++) {
+    if (new HDate(9, m.AV, y).getDay() !== 6) continue; // 9 Av on Shabbat: the fast is kept on Sunday the 10th
+    years++;
+    const av = new HDate(10, m.AV, y);
+    assert.ok(seasonalTiles(new HDate(av.abs() + 1), 'night', { il: true }).includes('havdalah'), `${y}: Havdalah after the postponed fast`);
+  }
+  assert.ok(years > 0);
+  console.log('seasonal buttons left out for lack of room (times in 20 years, both places, night and day):', JSON.stringify(dropped));
+});

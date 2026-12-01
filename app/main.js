@@ -2,6 +2,7 @@
 // The reading screen is in reader.js; the rules are in logic/.
 import { HDate } from '@hebcal/core';
 import { dayInfo } from './logic/calendar.js';
+import { quickTiles } from './logic/tiles.js';
 import { PRAYERS, reminders, dayTitles, omittedPages } from './logic/prayers.js';
 import { HIGHLIGHTS } from './logic/highlights.js';
 import { ANCHORS } from './logic/anchors.js';
@@ -292,7 +293,7 @@ function renderHome() {
       nowBox,
       prayerButtons(dates, current),
       el('div', { className: 'head' }, el('h2', { textContent: 'גישה מהירה' }), timesLink),
-      tiles(info),
+      tiles(hd, dates.isToday && dates.current === 'arvit' ? 'night' : 'day'),
       times,
       specialCard(hd.greg()),
       shareCard(),
@@ -362,27 +363,34 @@ function sectionByTitle(part) {
   return null;
 }
 // The big buttons: what is needed every day, plus what the season brings (Chanukah lights, the Omer...).
-function tiles(info) {
-  const tomorrowChanukah = dayInfo(new HDate(info.d.abs() + 1), opts()).chanukah;
-  const seasonal = [
-    (info.chanukah || tomorrowChanukah) && ['הדלקת נרות', 'candle', 'נרות חנוכה'],
-    info.megillah && ['מגילת אסתר', 'scroll', 'מגילת אסתר'],
-    info.omer && ['ספירת העומר', 'omer', `ספירת העומר`],
-    info.ashmorot && ['אשמורות', 'book', 'אשמורות'],
-    info.levana && ['ברכת הלבנה', 'moonStar', 'ברכת הלבנה'],
-    info.fast === 'av' && ['מגילת איכה', 'scroll', 'מגילת איכה'],
-  ].filter(Boolean);
-  const daily = [['ברכת המזון', 'cup', 'ברכת המזון'], ['שער הברכות', 'grapes', 'שער הברכות']];
-  // These give their place to what the season brings, so the grid stays at two rows of four (last one out first).
-  const optional = [['תפלת הדרך', 'road', 'תפילת הדרך'], ['קריאת שמע על המטה', 'bed', 'שמע על המטה'], ['סדר ההבדלה', 'havdalah', 'הבדלה'], ['שיר השירים', 'rose', 'שיר השירים']];
+// What each button opens. The rules for which buttons are shown on which day are in logic/tiles.js.
+const TILES = {
+  birkat: ['ברכת המזון', 'cup', 'ברכת המזון'], shaar: ['שער הברכות', 'grapes', 'שער הברכות'],
+  derech: ['תפלת הדרך', 'road', 'תפילת הדרך'], shma: ['קריאת שמע על המטה', 'bed', 'שמע על המטה'],
+  candles: ['הדלקת נרות', 'candle', 'נרות חנוכה'], megillah: ['מגילת אסתר', 'scroll', 'מגילת אסתר'], eicha: ['מגילת איכה', 'scroll', 'מגילת איכה'],
+  havdalah: ['סדר ההבדלה', 'havdalah', 'הבדלה'], omer: ['ספירת העומר', 'omer', 'ספירת העומר'], levana: ['ברכת הלבנה', 'moonStar', 'ברכת הלבנה'],
+  ashmorot: ['אשמורות', 'book', 'אשמורות'], shir: ['שיר השירים', 'rose', 'שיר השירים'],
+};
+function tiles(hd, part) {
   // A round medallion with a short name under it; the full name and page are read out by screen readers.
   const tile = (title, key, onclick, full = title) => el('button', { type: 'button', className: 'q', onclick, title: full, ariaLabel: full }, medal(key), el('span', { textContent: title }));
   const fromMenu = ([part, key, name]) => { const e = sectionByTitle(part); return e && tile(name, key, () => openRange(e.title, e.from, e.to), `${e.title}, עמוד ${idx.label(e.from) ?? ''}`); };
-  const room = Math.max(0, 8 - 4 - seasonal.length);
-  const list = [...seasonal, ...daily, ...optional.slice(0, room)].map(fromMenu).filter(Boolean);
-  list.push(tile('מצפן לכותל', 'compass', openCompass));
-  list.push(tile('כל התפילות', 'book', () => go('browse'), 'כל התפילות: תוכן העניינים'));
+  const make = {
+    limud: () => tile('לימוד', 'limud', () => openGroup('לימוד'), 'לימוד: שיר השירים, פרקי אבות, משלי ועוד'),
+    chaim: () => tile('מעגל החיים', 'chaim', () => openGroup('מעגל החיים'), 'מעגל החיים: ברית מילה, פדיון הבן, נישואין ועוד'),
+    compass: () => tile('מצפן לכותל', 'compass', openCompass),
+    all: () => tile('כל התפילות', 'book', () => go('browse'), 'כל התפילות: תוכן העניינים'),
+  };
+  const list = quickTiles(hd, part, opts()).map(k => make[k] ? make[k]() : fromMenu(TILES[k])).filter(Boolean);
   return el('div', { className: 'quick' }, list);
+}
+// The contents tab with one group open (the לימוד and מעגל החיים buttons).
+function openGroup(name) {
+  go('browse');
+  const d = [...$('browse').querySelectorAll('details.grp')].find(x => x.querySelector('summary b')?.textContent === name);
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ block: 'start' });
 }
 
 // ---- compass: which way to face to pray towards the Western Wall, from where the phone is
@@ -586,7 +594,7 @@ function renderBrowse() {
   const searchBox = el('label', { className: 'searchbox' }, icon('search'), search);
   const none = el('p', { className: 'sub', hidden: true, textContent: 'לא נמצא. אפשר לנסות מילה אחרת, או לקפוץ למספר עמוד למטה.' });
   const GROUP_ICON = { 'שחרית': 'shacharit', 'מנחה': 'mincha', 'ערבית': 'arvit', 'מוצאי שבת': 'candle', 'ראש חודש': 'moonStar', 'חנוכה ופורים': 'candle',
-    'מועדים': 'calendar', 'תעניות': 'clock', 'ימי תשובה': 'book', 'ברכות': 'cup', 'מעגל החיים': 'jug', 'לימוד': 'scroll', 'לוחות': 'calendar' };
+    'מועדים': 'calendar', 'תעניות': 'clock', 'ימי תשובה': 'book', 'ברכות': 'cup', 'מעגל החיים': 'chaim', 'לימוד': 'limud', 'לוחות': 'calendar' };
   const groups = [...menu].map(([g, list]) => {
     const chev = el('span', { className: 'chev' });
     chev.innerHTML = ICONS.chevronDown;
