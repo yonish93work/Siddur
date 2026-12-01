@@ -29,10 +29,13 @@
   --sky: linear-gradient(180deg, #1c2150 0%, #463371 26%, #9a4c63 52%, #ea7f49 76%, #ffcf86 100%); --sky-ms: .45;
   --page: #fff;
 }
-/* The look is chosen in the settings (light by default), not by the phone's dark mode: "only" also stops a phone
-   from darkening the pages by itself. */
-:root { color-scheme: light only; }
-html.dark { color-scheme: dark; }
+/* The look is chosen in the settings (light by default), not by the phone's dark mode. A browser darkens by itself
+   (inverting the colours) only a site that has no dark look of its own; so the page says it has one (html: "light
+   dark", and a prefers-color-scheme rule, which Samsung Internet looks for), and the body below keeps the chosen look. */
+:root { color-scheme: light dark; background: var(--bg); }
+body { color-scheme: light; }
+html.dark, html.dark body { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { html:not(.dark) body { color-scheme: light; } }
 html.dark {
     --bg: #0b1222; --card: #16213b; --card2: #121b31; --ink: #f1e7d6; --muted: #b3a890; --line: rgba(232, 196, 106, .22); --soft: #1b2744; --well: #0f1729;
     --brand: #f3d27a; --brand2: #9cc8ff; --note: #3d3216; --note-line: #9c8236; --note-ink: #f5e2ae;
@@ -379,6 +382,7 @@ html.dark .rfoot { background: var(--card); }
 
 /* Night mode: the white pages become dark, colours kept (the second hue turn undoes the first). */
 body.night #reader { background: #000; }
+body.night { --page: #000; }
 body.night .page { background: #000; }
 body.night .page canvas { filter: invert(.88) hue-rotate(180deg); }
 

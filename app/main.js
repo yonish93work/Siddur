@@ -34,7 +34,6 @@ const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyLook() {
   const dark = settings.look === 'dark' || (settings.look === 'auto' && darkQuery.matches);
   document.documentElement.classList.toggle('dark', dark);
-  document.querySelector('meta[name=color-scheme]')?.setAttribute('content', settings.look === 'light' ? 'light only' : dark ? 'dark' : 'light');
 }
 darkQuery.addEventListener?.('change', applyLook);
 applyLook();
@@ -373,13 +372,14 @@ function tiles(info) {
     info.levana && ['ברכת הלבנה', 'moonStar', 'ברכת הלבנה'],
     info.fast === 'av' && ['מגילת איכה', 'scroll', 'מגילת איכה'],
   ].filter(Boolean);
-  const daily = [['ברכת המזון', 'cup', 'ברכת המזון'], ['מעין שלוש', 'grapes', 'מעין שלוש'], ['תפלת הדרך', 'road', 'תפילת הדרך'], ['קריאת שמע על המטה', 'bed', 'שמע על המטה']];
+  const daily = [['ברכת המזון', 'cup', 'ברכת המזון'], ['שער הברכות', 'grapes', 'שער הברכות']];
+  // These give their place to what the season brings, so the grid stays at two rows of four (last one out first).
+  const optional = [['תפלת הדרך', 'road', 'תפילת הדרך'], ['קריאת שמע על המטה', 'bed', 'שמע על המטה'], ['סדר ההבדלה', 'havdalah', 'הבדלה'], ['שיר השירים', 'rose', 'שיר השירים']];
   // A round medallion with a short name under it; the full name and page are read out by screen readers.
   const tile = (title, key, onclick, full = title) => el('button', { type: 'button', className: 'q', onclick, title: full, ariaLabel: full }, medal(key), el('span', { textContent: title }));
   const fromMenu = ([part, key, name]) => { const e = sectionByTitle(part); return e && tile(name, key, () => openRange(e.title, e.from, e.to), `${e.title}, עמוד ${idx.label(e.from) ?? ''}`); };
-  // "Asher Yatzar" is printed on the first page of Birchot Hashachar (p. 9).
-  const asher = tile('אשר יצר', 'jug', () => openRange('אשר יצר', idx.first('9'), idx.first('9')), 'אשר יצר, עמוד 9');
-  const list = [...seasonal.map(fromMenu), ...daily.slice(0, 1).map(fromMenu), asher, ...daily.slice(1).map(fromMenu)].filter(Boolean);
+  const room = Math.max(0, 8 - 4 - seasonal.length);
+  const list = [...seasonal, ...daily, ...optional.slice(0, room)].map(fromMenu).filter(Boolean);
   list.push(tile('מצפן לכותל', 'compass', openCompass));
   list.push(tile('כל התפילות', 'book', () => go('browse'), 'כל התפילות: תוכן העניינים'));
   return el('div', { className: 'quick' }, list);
