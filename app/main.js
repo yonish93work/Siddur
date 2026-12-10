@@ -15,6 +15,8 @@ import { buildMenu } from './logic/sections.js';
 import { eventsBetween } from './logic/events.js';
 import { JERUSALEM, CITIES, situation, civilDate, addDays, prayerDate, zmanimList } from './logic/now.js';
 import { openReader, closeReader } from './reader.js';
+import { SIDDURIM } from './siddurim.js';
+import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
 import pagesData from '../data/pages.json';
 import crops from '../data/crops.json';
 
@@ -25,10 +27,13 @@ const SCREENS = ['home', 'calendar', 'browse', 'settings'];
 
 // ---- settings, kept on the phone only
 // special = { date: 'YYYY-MM-DD', kind: 'avel' | 'chatan' | 'brit' }: a one-day change to the prayers (p. 68).
-const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true, look: 'light', chazara: true, turnStyle: 'fold' };
+const DEFAULTS = { il: true, walled: false, adjacent: false, place: null, night: false, special: null, installHidden: false, keepAwake: true, quiet: false, margins: false, sayColor: 'yellow', notToday: 'hide', pageSound: true, look: 'light', chazara: true, turnStyle: 'fold', siddur: 'shlomo' };
 const SPECIAL = { avel: 'בית האבל', chatan: 'חתן בבית הכנסת', brit: 'ברית מילה' };
 const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('settings') ?? '{}')); } catch { /* storage blocked: defaults */ }
+// Another siddur chosen in the settings (app/siddurim.js), or null for תפילת שלמה.
+const alt = () => (settings.siddur !== 'shlomo' && SIDDURIM.get(settings.siddur)) || null;
+const todayInfo = () => dayInfo(situation(new Date(), place()).halachic, opts());
 const save = () => { try { localStorage.setItem('settings', JSON.stringify(settings)); } catch { /* storage blocked */ } applyLook(); };
 // Light or dark look (settings: "מראה"). Light by default, whatever the phone's dark mode; "auto" follows the phone.
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
@@ -209,7 +214,7 @@ const holyName = (prayer, civil) => { const i = dayInfo(prayerDate(prayer, civil
 function prayerButtons(dates, current) {
   return el('div', { className: 'seg', role: 'group', ariaLabel: 'תפילות' }, ['shacharit', 'mincha', 'arvit'].map(prayer => {
     const civil = dates[prayer], holy = holyName(prayer, civil), d = prayerDate(prayer, civil);
-    const b = el('button', { type: 'button', className: prayer === current ? 'on' : '', onclick: () => openPrayer(prayer, civil) },
+    const b = el('button', { type: 'button', className: prayer === current ? 'on' : '', onclick: () => (alt() ? alt().openPrayer(prayer, dayInfo(prayerDate(prayer, civil), opts())) : openPrayer(prayer, civil)) },
       icon(prayer),
       el('b', { textContent: PRAYERS[prayer].name }),
       el('small', { textContent: holy ? `${holy}: לא מוצג` : `${prayer === 'arvit' ? 'ליל ' : ''}${weekdayName(prayer === 'arvit' ? d.greg() : civil)}` }));
@@ -264,7 +269,7 @@ function renderHome() {
     // Under the name: the date, and the time that matters for this prayer.
     const key = { shacharit: ['סוף זמן תפילה (גר"א)', 'סוף זמן תפילה'], mincha: ['שקיעה', 'שקיעה'] }[current];
     const line = key && z[key[0]]?.getTime() > Date.now() ? `${heb(d)} · ${key[1]} ${time(z[key[0]])}` : `${current === 'arvit' ? 'ליל ' : ''}${heb(d)}`;
-    nowBox = el('button', { type: 'button', className: 'nowcard', onclick: () => openPrayer(current, dates[current]) },
+    nowBox = el('button', { type: 'button', className: 'nowcard', onclick: () => (alt() ? alt().openPrayer(current, dayInfo(prayerDate(current, dates[current]), opts())) : openPrayer(current, dates[current])) },
       medal(current),
       el('span', { className: 'txt' }, el('small', { textContent: 'התפילה עכשיו' }), el('b', { className: 'gold', textContent: PRAYERS[current].name }), el('span', { textContent: line })),
       goArrow());
@@ -281,8 +286,8 @@ function renderHome() {
     el('header', { className: 'hero home-hero' },
       el('div', { className: 'fx glow' }), el('div', { className: 'fx sun' }), el('div', { className: 'fx ground' }),
       star,
-      el('h1', { className: 'gold', textContent: 'תפילת שלמה' }),
-      el('div', { className: 'tagline' }, el('i'), el('span', { textContent: 'נוסח תימן שאמי' }), el('i')),
+      el('h1', { className: 'gold', textContent: alt()?.name ?? 'תפילת שלמה' }),
+      el('div', { className: 'tagline' }, el('i'), el('span', { textContent: alt()?.nusach ?? 'נוסח תימן שאמי' }), el('i')),
       sunArc(dayDate, dates.isToday)),
     el('div', { className: 'stack lift' },
       el('section', { className: 'card daycard', ariaLabel: 'היום' },
@@ -387,7 +392,8 @@ function tiles(hd, part) {
     compass: () => tile('מצפן לכותל', 'compass', openCompass),
     all: () => tile('כל התפילות', 'book', () => go('browse'), 'כל התפילות: תוכן העניינים'),
   };
-  const list = quickTiles(hd, part, opts()).map(k => make[k] ? make[k]() : fromMenu(TILES[k])).filter(Boolean);
+  const own = k => { const open = alt()?.tile(k, todayInfo()); const t = open && (TILES[k] ?? { limud: [, 'limud', 'לימוד'], chaim: [, 'chaim', 'מעגל החיים'] }[k]); return t ? tile(t[2], t[1], open) : null; };
+  const list = quickTiles(hd, part, opts()).map(k => own(k) ?? (make[k] ? make[k]() : fromMenu(TILES[k]))).filter(Boolean);
   return el('div', { className: 'quick' }, list);
 }
 // The contents tab with one group open (the לימוד and מעגל החיים buttons).
@@ -581,6 +587,7 @@ function shareCard() {
 
 // ---- table of contents
 function renderBrowse() {
+  if (alt()) { alt().renderBrowse($('browse'), todayInfo()); return; }
   const err = el('p', { className: 'err' });
   err.setAttribute('role', 'status');
   const input = el('input', { inputMode: 'text', placeholder: 'למשל 105', autocomplete: 'off' });
@@ -664,6 +671,9 @@ function renderSettings() {
   $('settings').replaceChildren(
     el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'הגדרות' }), el('p', { className: 'sub', textContent: 'נשמרות רק בטלפון הזה' })),
     el('div', { className: 'stack lift', style: 'gap:14px' },
+      SIDDURIM.size ? box('book', 'סידור',
+        choose('siddur', 'הסידור באפליקציה', 'אפשר להחליף בכל רגע',
+          [['shlomo', 'תפילת שלמה (נוסח שאמי)'], ...[...SIDDURIM].map(([id, x]) => [id, `${x.name} (${x.nusach})`])])) : '',
       box('pin', 'מקום',
         el('label', { className: 'set' }, el('span', {}, 'עיר או יישוב', el('small', { textContent: 'לזמני היום ולצבעי השמיים' })), city),
         el('div', { className: 'set' }, el('span', {}, 'מיקום מדויק', status), locate),

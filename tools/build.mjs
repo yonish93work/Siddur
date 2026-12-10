@@ -1,6 +1,6 @@
 // Builds the finished app into dist/ (the folder that is uploaded to the internet).  Run: npm run build
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,8 @@ cpSync(at("node_modules", "@fontsource", "frank-ruhl-libre", "LICENSE"), join(DI
 for (const s of ['hebrew', 'latin']) for (const w of [400, 500, 600, 700]) cpSync(at("node_modules", "@fontsource", "heebo", "files", `heebo-${s}-${w}-normal.woff2`), join(DIST, "fonts", `heebo-${s}-${w}-normal.woff2`));
 cpSync(at("node_modules", "@fontsource", "heebo", "LICENSE"), join(DIST, "fonts", "LICENSE-heebo.txt"));
 cpSync(at('source', 'siddur.pdf'), join(DIST, 'siddur.pdf'));
+// The text of the Tichlal (app/tichlal), while it is part of the project.
+if (existsSync(at('data', 'tichlal', 'tichlal.json'))) cpSync(at('data', 'tichlal', 'tichlal.json'), join(DIST, 'tichlal.json'));
 // The "legacy" build of PDF.js also runs on older phones.
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(at('node_modules', 'pdfjs-dist', 'legacy', 'build', f), join(DIST, 'vendor', f));
 cpSync(at('node_modules', 'pdfjs-dist', 'standard_fonts'), join(DIST, 'vendor', 'standard_fonts'), { recursive: true });
