@@ -268,8 +268,9 @@ export function reminders(prayer, i, { chazara = false } = {}) {
     const other = ['yaaleRoshChodesh', 'yaalePesach', 'yaaleSukkot'].filter(x => !line.includes(x));
     mark(['yaale', ...line], `יעלה ויבוא: "${what}"${noRepeat}`, other);
   }
-  if (i.chanukah) mark('nissimChanukah', 'על הניסים לחנוכה', prayer === 'arvit' ? [] : 'nissimPurimColumn');
-  if (i.purim) mark('nissimPurim', 'על הניסים לפורים', prayer === 'arvit' ? [] : 'nissimChanukahColumn');
+  // In Arvit each one is printed whole in its own box (pp. 145-146); in Shacharit and Mincha they share an opening.
+  if (i.chanukah) mark('nissimChanukah', 'על הניסים לחנוכה', prayer === 'arvit' ? 'nissimPurim' : 'nissimPurimColumn');
+  if (i.purim) mark('nissimPurim', 'על הניסים לפורים', prayer === 'arvit' ? 'nissimChanukah' : 'nissimChanukahColumn');
   if (i.fast && prayer === 'mincha' && chazara) mark('kohanim', 'ברכת כהנים לתענית ציבור');
   if (i.ayt) mark('ketov', 'וכתוב לחיים טובים');
   if (i.ayt) mark('sefer', 'ובספר חיים');

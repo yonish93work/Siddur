@@ -278,3 +278,22 @@ test('quick access: always 8 buttons, the right seasonal ones, for 20 years (Isr
   assert.ok(years > 0);
   console.log('seasonal buttons left out for lack of room (times in 20 years, both places, night and day):', JSON.stringify(dropped));
 });
+
+test('Birkat Hamazon, מעין שלוש and Arvit: only what is said today', async () => {
+  const { CONDITIONAL, dayBoxes } = await import('../app/logic/conditional.js');
+  const pages = new Set(['@225', '@226', '@227', '@228', '@229', '@626'].map(p => idx.first(p)));
+  const said = i => new Set(CONDITIONAL.filter(c => pages.has(idx.first(c.page)) && c.when(i)).map(c => c.what));
+  const weekday = day(12, m.CHESHVAN, 5787), chanukahRC = day(30, m.KISLEV, 5787), purim = day(14, m.ADAR_II, 5787), sukkot = day(17, m.TISHREI, 5787);
+  assert.equal(said(weekday).size, 0, [...said(weekday)].join());
+  const rc = said(chanukahRC);
+  for (const w of ['על הניסים for Chanukah', 'יעלה ויבוא (p. 211)', 'יעלה ויבוא: ראש החודש', 'הרחמן לראש חודש', 'מעין שלוש: ראש חודש']) assert.ok(rc.has(w), w);
+  for (const w of ['על הניסים for Purim', 'רצה והחליצנו (p. 211)', 'יעלה ויבוא: פסח', 'הרחמן לשבת']) assert.ok(!rc.has(w), w);
+  assert.ok(said(purim).has('על הניסים for Purim') && !said(purim).has('על הניסים for Chanukah'));
+  assert.ok(said(sukkot).has('יעלה ויבוא: סוכות') && !said(sukkot).has('יעלה ויבוא: ראש החודש'));
+  const { marks } = dayBoxes(chanukahRC, idx, pages);
+  assert.ok(marks.get(idx.first('@227'))?.length >= 3, 'יעלה ויבוא marked on Rosh Chodesh');
+  // Arvit of Chanukah hides the Purim על הניסים, and the other way round
+  const skips = i => new Set(reminders('arvit', i).flatMap(r => r.skips));
+  assert.ok(skips(c.dayInfo(new HDate(26, m.KISLEV, 5787))).has('nissimPurim'));
+  assert.ok(skips(purim).has('nissimChanukah'));
+});

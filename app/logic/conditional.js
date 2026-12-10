@@ -9,6 +9,7 @@ import { occasionPsalms } from './prayers.js';
 const W = (top, bottom) => [62, top, 533, bottom]; // the full width, with the frames of boxed passages
 const ayt = i => !!i.ayt;
 const never = () => false;
+const yaale = i => !!(i.roshChodesh || i.cholHamoed || i.yomTov);
 
 export const CONDITIONAL = [
   // ---- the Ten Days of Repentance
@@ -31,11 +32,33 @@ export const CONDITIONAL = [
   { page: '@100', rects: [W(460, 542)], when: i => occasionPsalms(i).length > 0, what: 'psalm of the occasion: instruction (p. 90)' },
   { page: '@160', rects: [W(196, 256)], when: i => !!i.megillah, what: 'Purim night: instruction (p. 148)' },
   { page: '@160', rects: [[20, 256, 533, 800]], when: i => !!(i.afterShabbat || i.megillah), what: 'Motzaei Shabbat: Kaddish, שובה, ויהי נועם (p. 148)' },
-  // Birkat Hamazon, על הניסים (pp. 209-210)
+  // Birkat Hamazon (pp. 208-213). mark: painted like the additions of the Amida on the days it is said.
   { page: '@225', rects: [W(550, 616)], when: i => !!(i.chanukah || i.purim), what: 'על הניסים: instruction' },
-  { page: '@225', rects: [W(617, 795)], when: i => !!i.chanukah, what: 'על הניסים for Chanukah' },
-  { page: '@226', rects: [W(70, 264)], when: i => !!i.chanukah, what: 'על הניסים for Chanukah, end' },
-  { page: '@226', rects: [W(266, 516)], when: i => !!i.purim, what: 'על הניסים for Purim' },
+  { page: '@225', rects: [W(617, 795)], when: i => !!i.chanukah, mark: true, what: 'על הניסים for Chanukah' },
+  { page: '@226', rects: [W(70, 264)], when: i => !!i.chanukah, mark: true, what: 'על הניסים for Chanukah, end' },
+  { page: '@226', rects: [W(266, 516)], when: i => !!i.purim, mark: true, what: 'על הניסים for Purim' },
+  { page: '@227', rects: [W(250, 467)], when: i => !!i.shabbat, mark: true, what: 'רצה והחליצנו (p. 211)' },
+  // יעלה ויבוא: the opening, one line for each kind of day, and the end (pp. 211-212)
+  { page: '@227', rects: [W(474, 601)], when: yaale, mark: true, what: 'יעלה ויבוא (p. 211)' },
+  { page: '@227', rects: [W(601, 628)], when: i => !!i.roshChodesh, mark: true, what: 'יעלה ויבוא: ראש החודש' },
+  { page: '@227', rects: [W(628, 654)], when: i => i.cholHamoed === 'pesach' || i.yomTov === 'פסח', mark: true, what: 'יעלה ויבוא: פסח' },
+  { page: '@227', rects: [W(654, 680.5)], when: i => i.yomTov === 'שבועות', mark: true, what: 'יעלה ויבוא: שבועות' },
+  { page: '@227', rects: [W(680.5, 706.5)], when: i => i.yomTov === 'ראש השנה', mark: true, what: 'יעלה ויבוא: ראש השנה' },
+  { page: '@227', rects: [W(706.5, 733)], when: i => i.cholHamoed === 'sukkot' || i.yomTov === 'סוכות', mark: true, what: 'יעלה ויבוא: סוכות' },
+  { page: '@227', rects: [W(733, 759)], when: i => /שמיני|שמחת/.test(i.yomTov ?? ''), mark: true, what: 'יעלה ויבוא: שמיני עצרת' },
+  { page: '@227', rects: [W(759, 790)], when: yaale, mark: true, what: 'יעלה ויבוא, end' },
+  { page: '@228', rects: [W(70, 152)], when: yaale, mark: true, what: 'יעלה ויבוא, end (p. 212)' },
+  // "one who forgot רצה / יעלה ויבוא" (the box at the foot of p. 212)
+  { page: '@228', rects: [W(452, 560)], when: i => !!i.shabbat, what: 'forgot רצה' },
+  { page: '@228', rects: [W(560, 637)], when: i => !!i.roshChodesh, what: 'forgot יעלה ויבוא on Rosh Chodesh' },
+  { page: '@228', rects: [W(637, 775)], when: i => !!(i.yomTov || i.cholHamoed), what: 'forgot יעלה ויבוא on a festival' },
+  // הרחמן for Shabbat and for Rosh Chodesh (p. 213), each from its label to its closing bracket
+  { page: '@229', rects: [W(506, 535.5), [444, 535.5, 533, 564]], when: i => !!i.shabbat, mark: true, what: 'הרחמן לשבת' },
+  { page: '@229', rects: [[62, 535.5, 443, 564], [395, 564, 533, 592]], when: i => !!i.roshChodesh, mark: true, what: 'הרחמן לראש חודש' },
+  // מעין שלוש (p. 579)
+  { page: '@626', rects: [W(528, 555)], when: i => !!i.shabbat, mark: true, what: 'מעין שלוש: שבת' },
+  { page: '@626', rects: [W(555, 583)], when: i => !!i.roshChodesh, mark: true, what: 'מעין שלוש: ראש חודש' },
+  { page: '@626', rects: [W(583, 612)], when: i => !!(i.yomTov || i.cholHamoed), mark: true, what: 'מעין שלוש: יום טוב וחול המועד' },
 
   // ---- instructions the app follows by itself: hidden on every day
   { page: '@67', rects: [W(680, 805)], when: never, what: 'which page comes next on which day (p. 66)' },
@@ -44,15 +67,18 @@ export const CONDITIONAL = [
   { page: '@96', rects: [[64, 70, 531, 90]], when: never, what: '"on a day without Tachanun skip this psalm" (p. 86)' },
 ];
 
-// For one day: the boxes to hide, and the boxes said today that must stay in view (an addition in the margin is not
-// covered as a side note). idx turns '@n' into the PDF page number; pages = the PDF pages being shown.
+// For one day: the boxes to hide, the boxes said today that must stay in view (an addition in the margin is not
+// covered as a side note), and of those the ones painted as said today (mark).
+// idx turns '@n' into the PDF page number; pages = the PDF pages being shown.
 export function dayBoxes(info, idx, pages) {
-  const hide = new Map(), keep = new Map();
+  const hide = new Map(), keep = new Map(), marks = new Map();
   const add = (map, n, rects) => map.set(n, [...(map.get(n) ?? []), ...rects]);
   for (const c of CONDITIONAL) {
     const n = idx.first(c.page);
     if (!pages.has(n)) continue;
-    add(c.when(info) ? keep : hide, n, c.rects);
+    const said = c.when(info);
+    add(said ? keep : hide, n, c.rects);
+    if (said && c.mark) add(marks, n, c.rects);
   }
-  return { hide, keep };
+  return { hide, keep, marks };
 }

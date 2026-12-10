@@ -107,8 +107,9 @@ function prayerPlan(prayer, civil) {
       paint(skips, r.skips ?? []);
     }
     // Passages of other days, and printed instructions the app follows by itself (logic/conditional.js).
-    const { hide, keep } = dayBoxes(info, idx, allPages);
+    const { hide, keep, marks: said } = dayBoxes(info, idx, allPages);
     for (const [n, rects] of hide) skips.set(n, [...(skips.get(n) ?? []), ...rects]);
+    for (const [n, rects] of said) marks.set(n, [...(marks.get(n) ?? []), ...rects]);
     for (const [n, rects] of marks) keep.set(n, [...(keep.get(n) ?? []), ...rects]);
     return { notes, marks, skips, keep, general };
   };
@@ -144,11 +145,16 @@ function show(plan, startAt, resume) {
   if (history.state?.reader !== true) history.pushState({ reader: true }, '');
 }
 const openPrayer = (prayer, civil, startAt) => show(prayerPlan(prayer, civil), startAt, { kind: 'prayer', prayer, civil: iso(civil), title: PRAYERS[prayer].name });
-// A part of the siddur opened from the menu: what belongs to other days is hidden too (על הניסים in Birkat Hamazon).
+// A part of the siddur opened from the menu: what belongs to other days is hidden, and what is said today is
+// marked (על הניסים, יעלה ויבוא in Birkat Hamazon).
+// Some parts go on with a page printed elsewhere: after the Chanukah lights, מעוז צור (p. 743).
+const FOLLOWS = { 'חנוכה: הדלקת נרות': [['מעוז צור', '743']] };
 const openRange = (title, from, to, startAt) => {
   const pages = Array.from({ length: to - from + 1 }, (_, k) => from + k);
-  const { hide, keep } = dayBoxes(dayInfo(situation(new Date(), place()).halachic, opts()), idx, new Set(pages));
-  show({ title, segments: [{ title, why: '', pages }], skips: hide, keep }, startAt, { kind: 'range', title, from, to });
+  const segments = [{ title, why: '', pages }, ...(FOLLOWS[title] ?? []).map(([t, l]) => ({ title: t, why: '', pages: [idx.first(l)] }))];
+  const all = new Set(segments.flatMap(s => s.pages));
+  const { hide, keep, marks } = dayBoxes(dayInfo(situation(new Date(), place()).halachic, opts()), idx, all);
+  show({ title, segments, skips: hide, keep, marks }, startAt, { kind: 'range', title, from, to });
 };
 function reopen(r) {
   if (r.kind === 'prayer') { const [y, m, d] = r.civil.split('-').map(Number); openPrayer(r.prayer, new Date(y, m - 1, d, 12), r.n); }
