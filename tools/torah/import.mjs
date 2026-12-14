@@ -71,7 +71,7 @@ async function page(folder, n, t) {
   const pos = boxes.boxes.flatMap(b => [Math.round(b.x * 100) / 100, Math.round(b.w * 100) / 100]);
   // the marks: text on the page that is not one of the words, has letters, and is not a verse or chapter number
   // in the margin (those come with the text)
-  const notes = [], margin = [];
+  const notes = [], margin = [], stars = [];
   const bytes = await get(`${folder}${n}r.pdf`, 'bytes');
   if (bytes) {
     const doc = mupdf.Document.openDocument(bytes, 'application/pdf');
@@ -93,6 +93,12 @@ async function page(folder, n, t) {
       else runs.push({ x0, x1, y, t: ch, size: big });
     } });
     const near = y => { let k = 0; lineY.forEach((ly, j) => { if (ly !== null && Math.abs(ly - y) < Math.abs((lineY[k] ?? 1e9) - y)) k = j; }); return k; };
+    // The stars ★ of the Monday and Thursday aliyot (ראשון, שני, שלישי): a small glyph of the page's font ("å",
+    // and "ä" next to a Chumash aliyah mark), among the words.
+    for (const r of runs) {
+      // [line, centre in %, kind]: kind 0 = ☆ ("å", a weekday aliyah), 1 = ★ ("ä", by a Chumash aliyah mark)
+      if (/^[åä]$/.test(r.t.trim()) && r.size < 9.5 && r.x0 < right - 1) stars.push([near(r.y), Math.round((r.x0 + r.x1) / 2 / W * 10000) / 100, r.t.trim() === 'ä' ? 1 : 0]);
+    }
     for (const r of runs) {
       const text = decode(r.t).trim();
       if (!/[א-ת]/.test(text)) continue; // spaces and punctuation that belong to the words
@@ -113,7 +119,7 @@ async function page(folder, n, t) {
   // A large chapter number may stand a little above its line: it belongs with verse א.
   margin.forEach((m, k) => { if (m?.[1] && m[0] !== 'א' && margin[k + 1]?.[0] === 'א') { margin[k + 1][1] = m[1]; m[1] = ''; if (!m[0]) margin[k] = null; } });
   // margin: by line, [verse, chapter] as printed on the page (the text file of the site has some verses wrong)
-  return { pos, notes, margin: margin.map(m => m ?? null) };
+  return { pos, notes, stars, margin: margin.map(m => m ?? null) };
 }
 
 // Word timings: a flat list [start0, end0, start1, end1, ...] in tenths of a second, by word number.

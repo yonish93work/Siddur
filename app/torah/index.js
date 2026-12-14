@@ -51,6 +51,7 @@ const CSS = `
 .tr-player audio { width: 100%; height: 40px; }
 .tr-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; font: 500 .8rem var(--sans); color: var(--muted, #6b5f49); }
 @font-face { font-family: "Keter YG"; src: url(fonts/torah/KeterYG-Medium.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: "Keter YG Red"; src: url(fonts/torah/KeterYG-Red.ttf) format("truetype"); font-display: swap; }
 @font-face { font-family: "Stam Ashkenaz"; src: url(fonts/torah/StamAshkenazCLM.ttf) format("truetype"); font-display: swap; }
 .tr-scroll { background: #fffdf6; color: #17130c; border-radius: 16px; padding-block: 18px; padding-inline: 30px 14px; box-shadow: inset 0 0 0 1px #ecdfc0; overflow: hidden; }
 /* Each column is as wide as its longest line (set by fit()), like a column of the scroll, and the columns are centred. */
@@ -59,7 +60,7 @@ const CSS = `
 .tr-only-clean .tr-line { grid-template-columns: var(--cw, 1fr); }
 .tr-read, .tr-clean { display: flex; align-items: baseline; min-width: 0; }
 /* the reading in Keter YG, a little thickened like the printed tikkun (the bold Keter has no te'amim) */
-.tr-read { font-family: "Keter YG", "Taamey Frank CLM", "SBL Hebrew", serif; -webkit-text-stroke: .022em currentColor; }
+.tr-read { font-family: "Keter YG", "Taamey Frank CLM", "SBL Hebrew", serif; -webkit-text-stroke: .03em currentColor; paint-order: stroke fill; }
 .tr-clean { font-family: "Stam Ashkenaz", "Keter YG", serif; font-size: 1.02em; color: #14110c; }
 .tr-only-read .tr-clean, .tr-only-clean .tr-read { display: none; }
 .tr-part { flex: 1; text-align: justify; text-align-last: justify; white-space: nowrap; }
@@ -82,7 +83,8 @@ const CSS = `
 .tp-read, .tp-clean { position: relative; width: var(--P, 320px); height: calc(var(--P, 320px) * .0704); }
 .tr-only-read .tp-clean, .tr-only-clean .tp-read { display: none; }
 .tp-read > *, .tp-clean > * { position: absolute; top: 0; height: 100%; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
-.tp-read .tr-w { font-family: "Keter YG", serif; font-size: var(--fr, 16px); -webkit-text-stroke: .022em currentColor; line-height: 1; }
+.tp-read .tr-w { font-family: "Keter YG", serif; font-size: var(--fr, 16px); -webkit-text-stroke: .03em currentColor; paint-order: stroke fill; line-height: 1; }
+.tr-stops .tr-read, .tr-stops .tp-read .tr-w { font-family: "Keter YG Red", "Keter YG", serif; }
 .tp-read > .tr-w.mm, .tp-read > .tr-w { position: absolute; display: flex; } /* (the stop words too: their own rule below would put them back in the flow) */
 .tp-clean .tp-w { font-family: "Stam Ashkenaz", "Keter YG", serif; font-size: var(--fc, 16px); color: #14110c; line-height: 1; }
 .tp-v { right: -4px; width: auto; transform: translateX(100%); font: 600 calc(var(--P) * .03) var(--sans); color: #8a7348; }
@@ -211,10 +213,13 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
 
   const clean = t => t.replace(TAAMIM, '').replace(NIKUD, '').replace(MARKS, '').replace(/[־]/g, ' ').trim();
   // A word of the reading. At a stop (מעמידים) its te'am is shown in red: a red copy under a black copy without it.
+  // The red of the te'amim מעמידים is drawn by the font (Keter YG Red: those te'amim are red in it, and nothing else
+  // is). The one te'am that is a stop only on some words, geresh, is coloured here with a red copy under the word.
+  const RED_IN_FONT = /[\u0591\u0592\u0593\u0594\u0595\u0597\u059B\u059E\u05A0\u05A1]/;
   function readWord(t, f, stop, k) {
     const span = el('span', { className: 'tr-w', onclick: () => seek(k) });
     if (f & 2) span.classList.add('last');
-    if ((f & 1 && stop) || f & 2) {
+    if (f & 1 && stop && !RED_IN_FONT.test(stop)) {
       const plain = stop ? t.split(stop).join('') : t.replace(TAAMIM, '');
       span.classList.add('mm');
       span.append(el('span', { className: 'red', ariaHidden: 'true', textContent: t }), el('span', { className: 'ink', textContent: plain }));
@@ -233,13 +238,7 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     const lines = words.map(([v, split, segs], li) => {
       const read = el('div', { className: 'tp-read' }), plain = el('div', { className: 'tp-clean', ariaHidden: 'true' });
       const place = (node, x, w) => { node.style.left = `${x}%`; node.style.width = `${w}%`; return node; };
-      segs.forEach((sg, j) => {
-        if (j) {
-          // ☆ halfway between the last word before the space and the first word after it
-          const [xa] = pos(i - 1), [xb, wb] = pos(i);
-          const mid = (xa + xb + wb) / 2;
-          read.append(place(el('span', { className: 'tp-star', textContent: '☆' }), mid - 3, 6));
-        }
+      segs.forEach(sg => {
         for (const w of sg) {
           const [t, f = 0, stop] = Array.isArray(w) ? w : [w];
           const k = i++;
@@ -253,6 +252,8 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
       const m = layout.margin?.[li];
       if (m?.[0]) read.append(el('span', { className: 'tp-v', textContent: m[0] }));
       if (m?.[1]) read.append(el('span', { className: 'tp-ch', textContent: m[1] }));
+      // the stars of the page: ☆ at the Monday and Thursday aliyot, ★ by a Chumash aliyah mark
+      for (const [sl, x, kind] of layout.stars ?? []) if (sl === li) read.append(place(el('span', { className: 'tp-star', textContent: kind ? '★' : '☆' }), x - 3, 6));
       for (const [nl, x, w, t] of layout.notes ?? []) {
         if (nl !== li) continue;
         const text = /[❧☙]/.test(t) ? `❧ ${t.replace(/[❧☙]/g, '').trim()} ☙` : t;
@@ -298,7 +299,7 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     scroll.replaceChildren(...words.map(([v, split, segs, short]) => {
       const read = el('div', { className: 'tr-read' }), plain = el('div', { className: 'tr-clean', ariaHidden: 'true' });
       segs.forEach((sg, j) => {
-        if (j) { read.append(el('span', { className: 'tr-star', textContent: '☆' })); plain.append(el('span', { className: 'tr-star', textContent: '☆' })); }
+        if (j) { read.append(el('span', { className: 'tr-star', textContent: ' ' })); plain.append(el('span', { className: 'tr-star', textContent: ' ' })); }
         const r = el('span', { className: 'tr-part' }), c = el('span', { className: 'tr-part' });
         for (const w of sg) {
           const [t, f = 0, stop] = Array.isArray(w) ? w : [w];
