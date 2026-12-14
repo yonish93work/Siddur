@@ -27,6 +27,8 @@ for (const s of ['hebrew', 'latin']) for (const w of [400, 500, 600, 700]) cpSyn
 cpSync(at("node_modules", "@fontsource", "heebo", "LICENSE"), join(DIST, "fonts", "LICENSE-heebo.txt"));
 cpSync(at('source', 'siddur.pdf'), join(DIST, 'siddur.pdf'));
 // The text of the Tichlal (app/tichlal), while it is part of the project.
+// The Torah-reading fonts (Culmus: Keter YG and Stam Sefarad, GPL with the font exception).
+cpSync(at('app', 'torah', 'fonts'), join(DIST, 'fonts', 'torah'), { recursive: true });
 // The Torah-reading data (app/torah), copied from data/torah.
 if (existsSync(at('data', 'torah'))) cpSync(at('data', 'torah'), join(DIST, 'torah'), { recursive: true });
 if (existsSync(at('data', 'tichlal', 'tichlal.json'))) cpSync(at('data', 'tichlal', 'tichlal.json'), join(DIST, 'tichlal.json'));

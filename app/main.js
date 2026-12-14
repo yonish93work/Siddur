@@ -718,7 +718,7 @@ function go(name, keepScroll = false) {
   $('nav').hidden = false;
   for (const b of $('nav').children) b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   updateSky();
-  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => renderTorah($('torah'), { il: settings.il }) })[name]();
+  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami' }) })[name]();
   if (!keepScroll) scrollTo(0, 0);
 }
 $('nav').onclick = e => { const t = e.target.closest('button')?.dataset.go; if (t) go(t); };

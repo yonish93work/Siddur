@@ -49,25 +49,49 @@ const CSS = `
 .tr-player { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
 .tr-player audio { width: 100%; height: 40px; }
 .tr-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; font: 500 .8rem var(--sans); color: var(--muted, #6b5f49); }
-.tr-scroll { background: #fffdf6; color: #17130c; border-radius: 16px; padding: 18px 14px 18px 26px; box-shadow: inset 0 0 0 1px #ecdfc0; font-family: "Frank Ruhl Libre", "Noto Serif Hebrew", "David", serif; }
-.tr-line { display: flex; gap: 0; position: relative; line-height: 2.05; }
-.tr-line .tr-seg2 { flex: 1; text-align: justify; text-align-last: justify; }
-.tr-line.split .tr-seg2 + .tr-seg2 { margin-inline-start: 2.2em; }
-.tr-v { position: absolute; inset-inline-end: -22px; font: 600 .62rem var(--sans); color: #a08a5c; top: .55em; }
-.tr-flow .tr-line { display: block; }
-.tr-flow .tr-line { margin-bottom: .2em; }
-.tr-flow .tr-line .tr-seg2 { display: inline; }
+@font-face { font-family: "Keter YG"; src: url(fonts/torah/KeterYG-Medium.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: "Stam Sefarad"; src: url(fonts/torah/StamSefaradCLM.ttf) format("truetype"); font-display: swap; }
+.tr-scroll { background: #fffdf6; color: #17130c; border-radius: 16px; padding-block: 18px; padding-inline: 30px 14px; box-shadow: inset 0 0 0 1px #ecdfc0; overflow: hidden; }
+.tr-line { display: grid; grid-template-columns: 1fr; column-gap: 1.6em; position: relative; line-height: 2.1; }
+.tr-both .tr-line { grid-template-columns: 1fr 1fr; }
+.tr-read, .tr-clean { display: flex; align-items: baseline; min-width: 0; }
+.tr-read { font-family: "Keter YG", "Taamey Frank CLM", "SBL Hebrew", serif; }
+.tr-clean { font-family: "Stam Sefarad", "Keter YG", serif; font-size: 1.04em; color: #1a1510; }
+.tr-only-read .tr-clean, .tr-only-clean .tr-read { display: none; }
+.tr-part { flex: 1; text-align: justify; text-align-last: justify; white-space: nowrap; }
+.tr-measure .tr-part { flex: none; }
+.tr-line.short .tr-part { text-align-last: auto; }
+.tr-star { flex: none; padding: 0 .5em; color: #8a7a5c; font-size: .7em; align-self: center; }
+.tr-clean .tr-star { visibility: hidden; }
+.tr-v { position: absolute; inset-inline-start: -24px; width: 20px; text-align: center; font: 600 .6rem var(--sans); color: #a08a5c; top: .8em; white-space: nowrap; }
+.tr-both .tr-line::after { content: ""; position: absolute; top: 0; bottom: 0; inset-inline-start: 50%; border-inline-start: 1px solid #efe3c6; }
+.tr-flow .tr-line { display: block; margin-bottom: .2em; }
+.tr-flow .tr-line::after, .tr-flow .tr-clean { display: none; }
+.tr-flow .tr-read, .tr-flow .tr-part { display: inline; white-space: normal; }
 .tr-flow .tr-v { position: static; margin-inline-end: 4px; }
 .tr-w { border-radius: 4px; padding: 0 1px; cursor: pointer; }
 .tr-w.now { background: rgba(255, 210, 70, .75); box-shadow: 0 0 0 2px rgba(255, 210, 70, .75); }
-.tr-stops .tr-w.f2::after { content: "|"; color: #c0392b; font: 700 .9em var(--sans); margin-inline-start: 2px; }
+/* מעמידים: the word where the reader stops, on a grey marker, with its te'am in red. The red is a copy of the word
+   under the black one, and the black one has that te'am taken out, so only the te'am shows in red. */
+.tr-w.mm { position: relative; display: inline-block; }
+.tr-w.mm .red { position: absolute; inset: 0 1px; color: #d0021b; visibility: hidden; }
+.tr-w.mm .ink { position: relative; }
+.tr-stops .tr-w.mm { background: #e4e2de; }
+.tr-stops .tr-w.mm .red { visibility: visible; }
+.tr-w.mm.now { background: rgba(255, 210, 70, .75); }
+.tr-credit { margin: 0; text-align: center; font: 600 .82rem var(--sans); color: var(--gold-dark, #9a7428); }
+.tr-chazan { font: 600 .85rem var(--sans); color: inherit; }
+.tr-note a { color: inherit; }
 .tr-note { font: 400 .78rem var(--sans); color: var(--muted, #6b5f49); text-align: center; margin: 8px 0 0; }
 html.dark .tr-scroll, body.night .tr-scroll { background: #11141a; color: #ece5d3; box-shadow: inset 0 0 0 1px #2a2f38; }
 html.dark .tr-w.now { background: rgba(255, 210, 70, .35); box-shadow: none; }
+html.dark .tr-clean { color: #ece5d3; } html.dark .tr-stops .tr-w.mm { background: #2c3038; } html.dark .tr-w.mm .red { color: #ff5a4f; }
 `;
 let styled = false;
 
-export async function renderTorah(container, { il = true } = {}) {
+// division: how the portion is divided into aliyot. 'baladi' = בסת"י (the Baladi custom), 'shami' = as in the
+// Chumash (the Shami custom). The first time, it follows the nusach chosen in the app.
+export async function renderTorah(container, { il = true, division = 'baladi' } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
   const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'קריאת התורה' }), el('p', { className: 'sub', textContent: 'תיקון קוראים והקלטות של חזנים תימנים' }));
   const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
@@ -76,8 +100,8 @@ export async function renderTorah(container, { il = true } = {}) {
   let list;
   try { list = await json('torah/index.json'); } catch { body.replaceChildren(el('p', { className: 'err', textContent: 'טעינת רשימת הפרשות נכשלה.' })); return; }
   const saved = store.get();
-  const st = { id: saved.id ?? thisWeek(list, il)?.id ?? list[0].id, n: saved.n ?? '1', chazan: saved.chazan ?? '', view: saved.view ?? 'taamim', stops: saved.stops ?? true, size: saved.size ?? 1.35, speed: saved.speed ?? 1 };
-  const save = () => store.set({ id: st.id, n: st.n, chazan: st.chazan, view: st.view, stops: st.stops, size: st.size, speed: st.speed });
+  const st = { id: saved.id ?? thisWeek(list, il)?.id ?? list[0].id, n: saved.n ?? '1', chazan: saved.chazan ?? '', view: ['read', 'both', 'clean'].includes(saved.view) ? saved.view : (innerWidth >= 700 ? 'both' : 'read'), stops: saved.stops ?? true, size: saved.size ?? 1.35, speed: saved.speed ?? 1, division: saved.division ?? division };
+  const save = () => store.set({ id: st.id, n: st.n, chazan: st.chazan, view: st.view, stops: st.stops, size: st.size, speed: st.speed, division: st.division });
 
   // the portion chooser: by book; a portion not copied yet cannot be chosen
   const have = new Set(list.filter(p => p.ready).map(p => p.id));
@@ -90,42 +114,56 @@ export async function renderTorah(container, { il = true } = {}) {
   const chazanSel = el('select', { ariaLabel: 'חזן' });
   const chips = el('div', { className: 'tr-chips', role: 'group', ariaLabel: 'עלייה' });
   const seg = (options, key) => el('div', { className: 'tr-seg', role: 'group' }, options.map(([v, t]) => el('button', { type: 'button', textContent: t, ariaPressed: String(st[key] === v), onclick: e => { st[key] = v; save(); [...e.target.parentElement.children].forEach(b => b.ariaPressed = String(b === e.target)); draw(); } })));
+  const divSeg = el('div', { className: 'tr-seg', role: 'group', ariaLabel: 'חלוקת העליות' }, [['baladi', 'בסת"י'], ['shami', 'חומש']].map(([v, t]) =>
+    el('button', { type: 'button', textContent: t, title: v === 'baladi' ? 'חלוקת העליות של בני בלדי' : 'חלוקת העליות כבחומש, כמנהג השאמי', ariaPressed: String(st.division === v), onclick: e => {
+      st.division = v; save(); [...divSeg.children].forEach(b => b.ariaPressed = String(b === e.currentTarget)); loadPortion();
+    } })));
   const stopsBtn = el('button', { type: 'button', className: 'tr-small', textContent: 'מעמידים', ariaPressed: String(st.stops), title: 'סימון המקומות שבהם עוצרים', onclick: () => { st.stops = !st.stops; stopsBtn.ariaPressed = String(st.stops); scroll.classList.toggle('tr-stops', st.stops); save(); } });
-  const zoom = k => { st.size = Math.min(2.4, Math.max(1, +(st.size + k).toFixed(2))); scroll.style.fontSize = `${st.size}rem`; save(); };
+  const zoom = k => { st.size = Math.min(2.4, Math.max(1, +(st.size + k).toFixed(2))); save(); fit(); };
   const audio = el('audio', { controls: true, preload: 'metadata' });
   const speed = el('select', { ariaLabel: 'מהירות' }, [0.75, 1, 1.25, 1.5].map(v => el('option', { value: v, textContent: `×${v}` })));
   speed.value = st.speed;
   speed.onchange = () => { st.speed = +speed.value; audio.playbackRate = st.speed; save(); };
   const loop = el('button', { type: 'button', className: 'tr-small', textContent: '↻ חזרה', ariaPressed: 'false', onclick: () => { audio.loop = !audio.loop; loop.ariaPressed = String(audio.loop); } });
   const follow = el('button', { type: 'button', className: 'tr-small', textContent: 'גלילה', ariaPressed: 'true', title: 'הטקסט נגלל עם הקריאה', onclick: () => { follow.ariaPressed = String(follow.ariaPressed !== 'true'); } });
-  const credit = el('p', { className: 'tr-note' });
+  const credit = el('p', { className: 'tr-credit' });
+  const chazanLine = el('span', { className: 'tr-chazan' });
   const timedNote = el('span');
   const scroll = el('div', { className: `tr-scroll${st.stops ? ' tr-stops' : ''}`, style: `font-size:${st.size}rem` });
 
   body.replaceChildren(
     el('section', { className: 'card' },
       el('div', { className: 'tr-bar' }, el('label', {}, 'פרשה', pick), el('label', {}, 'חזן', chazanSel)),
-      el('div', { style: 'margin-top:10px' }, chips),
+      el('div', { className: 'tr-row', style: 'margin-top:10px' }, el('span', { textContent: 'חלוקת העליות' }), divSeg),
+      el('div', { style: 'margin-top:8px' }, chips),
       el('div', { className: 'tr-tools', style: 'margin-top:8px' },
-        seg([['taamim', 'טעמים'], ['nikud', 'ניקוד'], ['tikun', 'תיקון']], 'view'),
+        seg([['read', 'קריאה'], ['both', 'קריאה ונקי'], ['clean', 'נקי']], 'view'),
         el('div', { style: 'display:flex;gap:6px' }, stopsBtn,
           el('button', { type: 'button', className: 'tr-small', textContent: 'א-', ariaLabel: 'הקטנת הכתב', onclick: () => zoom(-0.1) }),
           el('button', { type: 'button', className: 'tr-small', textContent: 'א+', ariaLabel: 'הגדלת הכתב', onclick: () => zoom(0.1) })))),
-    el('section', { className: 'card tr-player' }, audio, el('div', { className: 'tr-row' }, el('div', { style: 'display:flex;gap:6px;align-items:center' }, speed, loop, follow), timedNote)),
-    scroll, credit);
+    el('section', { className: 'card tr-player' }, credit, audio, el('div', { className: 'tr-row' }, chazanLine, timedNote),
+      el('div', { className: 'tr-row' }, el('div', { style: 'display:flex;gap:6px;align-items:center' }, speed, loop, follow))),
+    scroll,
+    el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', target: '_blank', rel: 'noopener', textContent: '"מן חקנא" – הבית ליהדות תימן' })));
 
-  let info = null, part = null, words = [], times = null, spans = [];
+  let info = null, part = null, words = [], times = null, spans = [], parts = [];
+  const shamiHere = () => st.division === 'shami' && info.shami?.length > 0;
   async function loadPortion() {
     info = await json(`torah/${st.id}/info.json`);
-    if (!info.parts.some(p => p.n === st.n)) st.n = info.parts[0].n;
-    chips.replaceChildren(...info.parts.map(p => el('button', { type: 'button', textContent: p.haftara ? 'הפטרה' : p.name, ariaPressed: String(p.n === st.n), onclick: () => { st.n = p.n; save(); loadPart(); } })));
+    divSeg.hidden = !info.shami?.length; // readings with one division only (haftarot, some holidays)
+    parts = shamiHere()
+      ? [...info.shami.map(p => ({ ...p, name: info.parts.find(b => b.n === p.n)?.name ?? p.n, credit: info.parts.find(b => b.n === p.n)?.credit ?? info.parts[0]?.credit, file: `s${p.n}`, shami: true })),
+        ...info.parts.filter(p => p.haftara).map(p => ({ ...p, file: p.n }))]
+      : info.parts.map(p => ({ ...p, file: p.n }));
+    if (!parts.some(p => p.n === st.n)) st.n = parts[0].n;
+    chips.replaceChildren(...parts.map(p => el('button', { type: 'button', textContent: p.haftara ? 'הפטרה' : p.name, ariaPressed: String(p.n === st.n), onclick: () => { st.n = p.n; save(); loadPart(); } })));
     await loadPart();
   }
   async function loadPart() {
-    [...chips.children].forEach((b, k) => b.ariaPressed = String(info.parts[k].n === st.n));
-    chips.children[info.parts.findIndex(p => p.n === st.n)]?.scrollIntoView({ inline: 'center', block: 'nearest' });
-    part = info.parts.find(p => p.n === st.n);
-    const data = await json(`torah/${st.id}/${st.n}.json`);
+    [...chips.children].forEach((b, k) => b.ariaPressed = String(parts[k].n === st.n));
+    chips.children[parts.findIndex(p => p.n === st.n)]?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    part = parts.find(p => p.n === st.n);
+    const data = await json(`torah/${st.id}/${part.file}.json`);
     words = data.lines;
     // the chazanim who recorded this aliyah; the one chosen before if he did
     const here = info.chazan.filter(c => part.audio.includes(c.code));
@@ -138,34 +176,72 @@ export async function renderTorah(container, { il = true } = {}) {
   }
   function setAudio() {
     const c = info.chazan.find(x => x.code === st.chazan);
-    audio.src = `${SITE}${info.audio.split('/').map(encodeURIComponent).join('/')}${st.n}${st.chazan}.mp3`;
+    const folder = part.shami ? info.audio.replace('/data/seferTora/', '/data/seferTora-shami/') : info.audio;
+    audio.src = `${SITE}${folder.split('/').map(encodeURIComponent).join('/')}${st.n}${st.chazan}.mp3`;
     audio.playbackRate = st.speed;
     const timed = !!times?.[st.chazan];
     timedNote.textContent = timed ? 'המילה הנקראת מודגשת' : 'להקלטה הזו אין הדגשת מילים';
-    credit.textContent = [part.credit, c?.credit, 'באדיבות אתר "מן חקנא"'].filter(Boolean).join(' · ');
+    credit.textContent = part.credit || '';
+    credit.hidden = !part.credit;
+    chazanLine.textContent = c?.short || c?.credit || '';
   }
   chazanSel.onchange = () => { st.chazan = chazanSel.value; save(); const playing = !audio.paused; setAudio(); if (playing) audio.play().catch(() => {}); };
   pick.onchange = () => { st.id = +pick.value; st.n = '1'; save(); loadPortion(); };
 
-  function shown(t) {
-    if (st.view === 'nikud') return t.replace(TAAMIM, '');
-    if (st.view === 'tikun') return t.replace(TAAMIM, '').replace(NIKUD, '').replace(MARKS, '').replace(/־/g, ' ');
-    return t;
+  const clean = t => t.replace(TAAMIM, '').replace(NIKUD, '').replace(MARKS, '').replace(/[־]/g, ' ').trim();
+  // A word of the reading. At a stop (מעמידים) its te'am is shown in red: a red copy under a black copy without it.
+  function readWord(t, f, stop, k) {
+    const span = el('span', { className: 'tr-w', onclick: () => seek(k) });
+    if (f & 2) {
+      const plain = stop ? t.split(stop).join('') : t.replace(TAAMIM, '');
+      span.classList.add('mm');
+      span.append(el('span', { className: 'red', ariaHidden: 'true', textContent: t }), el('span', { className: 'ink', textContent: plain }));
+      span.setAttribute('aria-label', t);
+    } else span.textContent = t;
+    return span;
   }
   function draw() {
     spans = [];
     let i = 0;
     scroll.classList.toggle('tr-flow', !!part?.haftara);
-    scroll.replaceChildren(...words.map(([v, split, segs]) => el('div', { className: `tr-line${split ? ' split' : ''}` },
-      v ? el('span', { className: 'tr-v', textContent: v }) : '',
-      segs.map(s => el('div', { className: 'tr-seg2' }, s.flatMap(w => {
-        const [t, f] = Array.isArray(w) ? w : [w, 0];
-        const k = i++;
-        const span = el('span', { className: `tr-w${f & 2 ? ' f2' : ''}`, textContent: shown(t), onclick: () => seek(k) });
-        spans[k] = span;
-        return [span, f & 4 && st.view !== 'tikun' ? '' : ' '];
-      }))))));
+    scroll.classList.toggle('tr-both', st.view === 'both' && !part?.haftara);
+    scroll.classList.toggle('tr-only-read', st.view === 'read' || !!part?.haftara);
+    scroll.classList.toggle('tr-only-clean', st.view === 'clean' && !part?.haftara);
+    scroll.replaceChildren(...words.map(([v, split, segs, short]) => {
+      const read = el('div', { className: 'tr-read' }), plain = el('div', { className: 'tr-clean', ariaHidden: 'true' });
+      segs.forEach((sg, j) => {
+        if (j) { read.append(el('span', { className: 'tr-star', textContent: '☆' })); plain.append(el('span', { className: 'tr-star', textContent: '☆' })); }
+        const r = el('span', { className: 'tr-part' }), c = el('span', { className: 'tr-part' });
+        for (const w of sg) {
+          const [t, f = 0, stop] = Array.isArray(w) ? w : [w];
+          const k = i++;
+          spans[k] = readWord(t, f, stop, k);
+          r.append(spans[k], f & 4 ? '' : ' ');
+          c.append(clean(t), ' ');
+        }
+        read.append(r); plain.append(c);
+      });
+      return el('div', { className: `tr-line${split ? ' split' : ''}${short ? ' short' : ''}` }, v ? el('span', { className: 'tr-v', textContent: v }) : '', read, plain);
+    }));
+    fit();
   }
+  // A line of the scroll stays one row, as in the printed tikkun: when the longest line does not fit, the text is made
+  // smaller (never larger than the size chosen with א+ / א-).
+  function fit() {
+    scroll.style.fontSize = `${st.size}rem`;
+    if (part?.haftara) return;
+    scroll.classList.add('tr-measure');
+    let k = 1;
+    for (const cell of scroll.querySelectorAll('.tr-read, .tr-clean')) {
+      if (!cell.offsetWidth) continue;
+      const need = [...cell.children].reduce((a, c) => a + c.getBoundingClientRect().width, 0);
+      if (need > cell.clientWidth) k = Math.min(k, cell.clientWidth / need);
+    }
+    scroll.classList.remove('tr-measure');
+    if (k < 1) scroll.style.fontSize = `${(st.size * k * 0.98).toFixed(3)}rem`;
+  }
+  new ResizeObserver(() => requestAnimationFrame(fit)).observe(scroll);
+  document.fonts?.ready.then(() => fit());
   function seek(k) {
     const tm = times?.[st.chazan];
     if (!tm || tm[k * 2] < 0) return;
