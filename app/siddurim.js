@@ -8,3 +8,7 @@
 //   tile(key): a function that opens the quick-access button `key` (logic/tiles.js), or null to keep the PDF one
 export const SIDDURIM = new Map();
 export const registerSiddur = (id, siddur) => SIDDURIM.set(id, siddur);
+// What the app lends a siddur: show(plan, startAt, resume, book) opens pages in the app's reader (page-turning, two
+// pages sideways, the jump menu, resume, night mode, every reader setting). resume = { kind: 'book', siddur, ... }
+// comes back to the siddur's reopen(resume) on "continue where I stopped". Filled in by main.js.
+export const host = {};
