@@ -15,7 +15,7 @@ import { buildMenu } from './logic/sections.js';
 import { eventsBetween } from './logic/events.js';
 import { JERUSALEM, CITIES, situation, civilDate, addDays, prayerDate, zmanimList } from './logic/now.js';
 import { openReader, closeReader } from './reader.js';
-import { SIDDURIM } from './siddurim.js';
+import { SIDDURIM, host } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
 import { renderLibrary } from './library/index.js';
 import { openMinhagane } from './minhagane.js';
@@ -140,15 +140,17 @@ function loadResume() {
   } catch { return null; }
 }
 
-function show(plan, startAt, resume) {
+// book: another siddur's pages ({ file, frame, idx, crops }, e.g. רינת ישראל); none = תפילת שלמה.
+function show(plan, startAt, resume, book) {
+  const ix = book?.idx ?? idx;
   readerOpen = true;
   for (const s of SCREENS) $(s).hidden = true;
   $('nav').hidden = true;
   openReader(plan, {
-    idx, crops, startAt, onError: showError, night: settings.night, keepAwake: settings.keepAwake, margins: settings.margins, sayColor: settings.sayColor, notToday: settings.notToday, pageSound: settings.pageSound, turnStyle: settings.turnStyle,
+    book, idx: ix, crops: book?.crops ?? crops, startAt, onError: showError, night: settings.night, keepAwake: settings.keepAwake, margins: settings.margins, sayColor: settings.sayColor, notToday: settings.notToday, pageSound: settings.pageSound, turnStyle: settings.turnStyle,
     toast: settings.quiet && resume?.kind === 'prayer' ? '🔕 כדאי להעביר את הטלפון למצב שקט' : '',
     onNight: on => { settings.night = on; save(); },
-    onMove: n => saveResume({ ...resume, n, label: idx.label(n), at: Date.now() }),
+    onMove: n => saveResume({ ...resume, n, label: ix.label(n), at: Date.now() }),
     onReport: w => report(plan, w),
   });
   if (history.state?.reader !== true) history.pushState({ reader: true }, '');
@@ -165,7 +167,10 @@ const openRange = (title, from, to, startAt) => {
   const { hide, keep, marks } = dayBoxes(dayInfo(situation(new Date(), place()).halachic, opts()), idx, all);
   show({ title, segments, skips: hide, keep, marks }, startAt, { kind: 'range', title, from, to });
 };
+// Another siddur opens its pages in the same reader, with all its settings.
+host.show = show;
 function reopen(r) {
+  if (r.kind === 'book') { SIDDURIM.get(r.siddur)?.reopen?.(r); return; }
   if (r.kind === 'prayer') { const [y, m, d] = r.civil.split('-').map(Number); openPrayer(r.prayer, new Date(y, m - 1, d, 12), r.n); }
   else openRange(r.title, r.from, r.to, r.n);
 }

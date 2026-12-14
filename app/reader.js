@@ -7,14 +7,16 @@ const $ = id => document.getElementById(id);
 // Drawn icons on the reader's buttons (back points right: Hebrew reads right to left).
 for (const [id, key] of [['r-back', 'chevronRight'], ['r-menu', 'menu'], ['r-prev', 'chevronRight'], ['r-next', 'chevron']]) $(id).innerHTML = ICONS[key];
 
-let pdfjs = null, pdfPromise = null;
+let pdfjs = null;
+const pdfs = new Map(); // file -> its loading
 
-export function loadPdf(onProgress) {
-  pdfPromise ??= (async () => {
+// The siddur's PDF (siddur.pdf, תפילת שלמה), or another siddur's (options.book.file, e.g. רינת ישראל).
+export function loadPdf(onProgress, file = 'siddur.pdf') {
+  if (!pdfs.has(file)) pdfs.set(file, (async () => {
     pdfjs = await import(new URL('vendor/pdf.min.mjs', location.href).href);
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', location.href).href;
     const task = pdfjs.getDocument({
-      url: new URL('siddur.pdf', location.href).href,
+      url: new URL(file, location.href).href,
       // The siddur's old Davka fonts come out broken when the browser draws them as text,
       // so PDF.js draws every letter as a shape straight from the embedded font.
       disableFontFace: true,
@@ -24,8 +26,8 @@ export function loadPdf(onProgress) {
     });
     task.onProgress = p => onProgress?.(p.total ? p.loaded / p.total : 0);
     return task.promise;
-  })().catch(e => { pdfPromise = null; throw e; });
-  return pdfPromise;
+  })().catch(e => { pdfs.delete(file); throw e; }));
+  return pdfs.get(file);
 }
 
 // Colours for what is said today (settings: "צבע הסימון"); null = no colour.
@@ -38,7 +40,7 @@ let state = null, wakeLock = null;
 
 // plan: { title, segments: [{ title, why, pages }], notes: Map(pdf -> [text]), marks / skips: Map(pdf -> [[x0,y0,x1,y1]]),
 //         general: [text], anchors: [[pdf, name]] }
-// options: { idx, crops, onError, startAt, onMove(pdf), onReport(where), night, onNight(on) }
+// options: { book, idx, crops, onError, startAt, onMove(pdf), onReport(where), night, onNight(on) }
 export function openReader(plan, options) {
   closeReader();
   const entries = [];
@@ -160,7 +162,7 @@ function fit(list) {
   const host = $('r-pages');
   const W = host.clientWidth - 8, H = host.clientHeight - 8;
   // Every page gets the same frame (the usual printed height of a page), so no page changes size when turning.
-  const parts = list.map(e => { const c = cropOf(e); return { w: c[2] - c[0], h: PAGE_H }; });
+  const parts = list.map(e => { const c = cropOf(e); return { w: c[2] - c[0], h: pageH() }; });
   const scale = Math.min(W / parts.reduce((a, p) => a + p.w, 0), H / Math.max(...parts.map(p => p.h))) * state.zoom;
   return parts.map(p => ({ w: Math.floor(p.w * scale), h: Math.floor(p.h * scale) }));
 }
@@ -174,7 +176,7 @@ async function drawPage(e, size) {
     return clone(await job);
   }
   const job = (async () => {
-    const pdf = await loadPdf();
+    const pdf = await loadPdf(null, s.book?.file);
     const page = await pdf.getPage(e.n);
     const [l, , r] = cropOf(e), [t, b, cut] = shown(e);
     // Sharper than the screen, so zooming in with two fingers stays readable; capped to spare memory.
@@ -409,13 +411,15 @@ function place(leaf, like) {
 // The part of the page shown. Without side notes (the default) every page gets the same frame, so the text stays
 // the same size from page to page; the frame grows only where a page prints beyond it. Most pages print from about
 // 33 to 795-805 points.
-const FRAME = [0, 30, 0, 806];
-const PAGE_H = FRAME[3] - FRAME[1]; // the height of the frame of every page, in PDF points
+// [left, top, right, bottom] in PDF points: for תפילת שלמה the text column 56-540 and the print 30-806; another
+// siddur gives its own (options.book.frame, e.g. data/rinat/book.json).
+const frame = () => state.book?.frame ?? [56, 30, 540, 806];
+const pageH = () => frame()[3] - frame()[1]; // the height of the frame of every page, in PDF points
 
 // The drawn page put in the common frame: from the top, the rest in the page colour; a page that prints more than
 // the frame holds is made a little smaller to fit (centred).
 function framed(content, scale) {
-  const H = Math.round(PAGE_H * scale);
+  const H = Math.round(pageH() * scale);
   if (content.height === H) return content;
   const f = document.createElement('canvas');
   f.width = content.width; f.height = H;
@@ -461,12 +465,12 @@ function cropOf(e) {
   if (state.margins) return c;
   // Sideways: exactly the text column (so no side note peeks in), widened for an addition said today that is
   // printed in the margin. Up and down: the same frame on every page.
-  const keep = (layerOf(e).keep?.get(n) ?? []).filter(k => k[2] <= 70 || k[0] >= 526); // only those in a margin
+  const [cl, ft, cr, fb] = frame();
+  const keep = (layerOf(e).keep?.get(n) ?? []).filter(k => k[2] <= cl + 14 || k[0] >= cr - 14); // only those in a margin
   // The same width on every page (the text column of the siddur, 56-540): pages keep one size, the spine stays in one
   // place, and a turned page lands exactly where the next one is. Side notes there are covered.
-  const [cl, cr] = [56, 540]; // the same width on every page too
   const l = Math.min(cl, ...keep.map(k => k[0] - 2)), r = Math.max(cr, ...keep.map(k => k[2] + 2));
-  return [Math.max(0, l), Math.min(FRAME[1], c[1]), r, Math.max(FRAME[3], c[3])];
+  return [Math.max(0, l), Math.min(ft, c[1]), r, Math.max(fb, c[3])];
 }
 
 const label = e => state.idx.label(e.n) ?? `דף ${e.n}`;
