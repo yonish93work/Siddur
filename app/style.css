@@ -303,7 +303,7 @@ details.grp .list li { border-top: 1px solid rgba(201, 154, 54, .18); }
 .bearing { font-size: 1.05rem; font-weight: 600; }
 
 /* ---- Bottom bar */
-.nav { position: fixed; inset-inline: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px; background: var(--navy); border-radius: 28px; z-index: 5; box-shadow: 0 16px 30px -12px rgba(11, 26, 51, .7); max-width: 612px; margin: 0 auto; }
+.nav { position: fixed; inset-inline: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px; background: var(--navy); border-radius: 28px; z-index: 5; box-shadow: 0 16px 30px -12px rgba(11, 26, 51, .7); max-width: 612px; margin: 0 auto; }
 .nav button { background: none; border: 0; padding: 7px 2px; border-radius: 22px; color: rgba(247, 238, 219, .72); font-size: .75rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .nav .ni { display: grid; place-items: center; }
 .nav .ni svg { width: 23px; height: 23px; }
@@ -413,3 +413,12 @@ body.night .page canvas { filter: invert(.88) hue-rotate(180deg); }
   .rnotes div { font-size: .9rem; padding: 7px 10px; }
   #r-prev, #r-next { min-height: 64px; }
 }
+
+/* the nusach chooser on the first opening */
+.nus-wrap { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8, 16, 34, .72); backdrop-filter: blur(3px); }
+.nus-box { width: min(420px, 100%); background: var(--bg); border-radius: 28px; padding: 22px 18px; display: flex; flex-direction: column; gap: 10px; text-align: center; box-shadow: var(--shadow-deep); }
+.nus-box h2 { margin: 0; font: 800 1.4rem var(--serif); }
+.nus-box .sub { margin: 0; }
+.nus { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; color: inherit; font: inherit; }
+.nus b { font: 700 1.2rem var(--serif); }
+.nus small { color: var(--muted); }

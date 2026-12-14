@@ -16,6 +16,7 @@ import { eventsBetween } from './logic/events.js';
 import { JERUSALEM, CITIES, situation, civilDate, addDays, prayerDate, zmanimList } from './logic/now.js';
 import { openReader, closeReader } from './reader.js';
 import { SIDDURIM } from './siddurim.js';
+import { renderTorah } from './torah/index.js';
 import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
 import pagesData from '../data/pages.json';
 import crops from '../data/crops.json';
@@ -23,7 +24,7 @@ import crops from '../data/crops.json';
 const $ = id => document.getElementById(id);
 const idx = pageIndex(pagesData.pages);
 const menu = buildMenu(idx);
-const SCREENS = ['home', 'calendar', 'browse', 'settings'];
+const SCREENS = ['home', 'calendar', 'browse', 'settings', 'torah'];
 
 // ---- settings, kept on the phone only
 // special = { date: 'YYYY-MM-DD', kind: 'avel' | 'chatan' | 'brit' }: a one-day change to the prayers (p. 68).
@@ -717,7 +718,7 @@ function go(name, keepScroll = false) {
   $('nav').hidden = false;
   for (const b of $('nav').children) b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   updateSky();
-  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings })[name]();
+  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => renderTorah($('torah'), { il: settings.il }) })[name]();
   if (!keepScroll) scrollTo(0, 0);
 }
 $('nav').onclick = e => { const t = e.target.closest('button')?.dataset.go; if (t) go(t); };
@@ -753,9 +754,26 @@ function setupUpdates() {
 }
 
 // Drawn icons in the bottom bar.
-for (const [b, key] of [...$('nav').children].map((b, k) => [b, ['book', 'calendar', 'scroll', 'gear'][k]])) b.querySelector('.ni').innerHTML = ICONS[key];
+for (const [b, key] of [...$('nav').children].map((b, k) => [b, ['book', 'calendar', 'limud', 'scroll', 'gear'][k]])) b.querySelector('.ni').innerHTML = ICONS[key];
 go('home');
 setupUpdates();
+chooseNusach();
+
+// ---- on the first opening: which nusach the user prays in (it can be changed in the settings at any time)
+function chooseNusach() {
+  if (settings.siddurChosen || !SIDDURIM.size) return;
+  const COMING = ['נוסח ספרד', 'אשכנז', 'עדות המזרח', 'מרוקו'];
+  const pickOne = id => { settings.siddur = id; settings.siddurChosen = true; save(); box.remove(); go('home'); };
+  const option = (id, name, nusach) => el('button', { type: 'button', className: 'card nus', onclick: () => pickOne(id) }, el('b', { textContent: name }), el('small', { textContent: nusach }));
+  const box = el('div', { className: 'nus-wrap', role: 'dialog', ariaModal: 'true', ariaLabel: 'בחירת נוסח' },
+    el('div', { className: 'nus-box' },
+      el('h2', { className: 'gold', textContent: 'באיזה נוסח אתם מתפללים?' }),
+      el('p', { className: 'sub', textContent: 'אפשר להחליף בכל רגע בהגדרות.' }),
+      option('shlomo', 'תפילת שלמה', 'תימן · נוסח שאמי'),
+      ...[...SIDDURIM].map(([id, x]) => option(id, x.name, `תימן · ${x.nusach}`)),
+      el('p', { className: 'sub', style: 'margin:10px 0 0;font-size:.85rem', textContent: `בקרוב: ${COMING.join(' · ')}` })));
+  document.body.append(box);
+}
 // Midnight and sunset pass while the app is open: refresh the home screen when the user comes back to it.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !readerOpen && tab === 'home') renderHome(); });
 setInterval(() => { if (document.hidden) return; updateSky(); if (!readerOpen && tab === 'home') go('home', true); }, 60000);

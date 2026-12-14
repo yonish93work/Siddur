@@ -27,13 +27,15 @@ for (const s of ['hebrew', 'latin']) for (const w of [400, 500, 600, 700]) cpSyn
 cpSync(at("node_modules", "@fontsource", "heebo", "LICENSE"), join(DIST, "fonts", "LICENSE-heebo.txt"));
 cpSync(at('source', 'siddur.pdf'), join(DIST, 'siddur.pdf'));
 // The text of the Tichlal (app/tichlal), while it is part of the project.
+// The Torah-reading data (app/torah), copied from data/torah.
+if (existsSync(at('data', 'torah'))) cpSync(at('data', 'torah'), join(DIST, 'torah'), { recursive: true });
 if (existsSync(at('data', 'tichlal', 'tichlal.json'))) cpSync(at('data', 'tichlal', 'tichlal.json'), join(DIST, 'tichlal.json'));
 // The "legacy" build of PDF.js also runs on older phones.
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(at('node_modules', 'pdfjs-dist', 'legacy', 'build', f), join(DIST, 'vendor', f));
 cpSync(at('node_modules', 'pdfjs-dist', 'standard_fonts'), join(DIST, 'vendor', 'standard_fonts'), { recursive: true });
 
 const walk = d => readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-const listing = () => walk(DIST).map(p => [relative(DIST, p).replaceAll('\\', '/'), sha(readFileSync(p)).slice(0, 12)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+const listing = () => walk(DIST).filter(p => !relative(DIST, p).replaceAll('\\', '/').startsWith('torah/')).map(p => [relative(DIST, p).replaceAll('\\', '/'), sha(readFileSync(p)).slice(0, 12)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 
 const js = await build({
   entryPoints: [at('app', 'main.js')], bundle: true, minify: true, format: 'esm', target: ['es2020', 'safari15'], write: false,
