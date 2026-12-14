@@ -34,7 +34,7 @@ self.addEventListener('fetch', event => {
   let path = u.pathname;
   if (path === new URL('./', self.registration.scope).pathname) path += 'index.html';
   // The Torah reading: from the internet when there is one, and saved, so a portion read once opens offline too.
-  if (path.includes('/torah/')) {
+  if (path.includes('/torah/') || path.includes('/library/')) {
     event.respondWith((async () => {
       const cache = await caches.open('torah');
       try { const res = await fetch(event.request); if (res.ok) cache.put(event.request, res.clone()); return res; }

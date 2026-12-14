@@ -1,0 +1,131 @@
+// The library of "מן חקנא" (minhagane.com, with written permission): Tehillim, Pirkei Avot, Mishlei, Iyov, the five
+// Megillot, prayers and piyyutim of the year, the Diwan and more. Each item is shown as its original page (copied to
+// library/, from tools/library/import.mjs), with the recordings of the chazanim played from minhagane.com.
+import { ICONS } from '../icons.js';
+
+const SITE = 'https://minhagane.com';
+const enc = p => p.split('/').map(encodeURIComponent).join('/');
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false && k !== '') n.append(k);
+  return n;
+}
+const store = { get() { try { return JSON.parse(localStorage.getItem('library') ?? '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('library', JSON.stringify(v)); } catch { /* storage blocked */ } } };
+
+// The categories in the order of a reader: learning first, then the books, the prayers and the year, the songs.
+const ORDER = [10, 'tehilim', 13, 29, 5, 6, 7, 17, 4, 14, 23, 24, 12, 25, 8, 3, 2, 9, 11, 15, 18, 1, 19, 20, 21, 22, 26, 27, 28, 16, 30];
+const TEHILIM_BOOKS = ['ספר ראשון', 'ספר שני', 'ספר שלישי', 'ספר רביעי', 'ספר חמישי'];
+
+const CSS = `
+.lb-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.lb-cats button { border: 1px solid var(--line, #e3d6bb); background: linear-gradient(180deg, var(--card, #fff), var(--card2, #f8f0e0)); border-radius: 18px; padding: 14px 10px; font: 700 1rem var(--serif); color: inherit; text-align: center; box-shadow: var(--shadow); }
+.lb-cats small { display: block; font: 500 .75rem var(--sans); color: var(--muted, #6b5f49); margin-top: 3px; }
+.lb-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.lb-bar label { display: flex; flex-direction: column; gap: 3px; font: 600 .78rem var(--sans); color: var(--muted, #6b5f49); flex: 1 1 150px; }
+.lb-bar select { font: 500 1rem var(--sans); padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; }
+.lb-nav { display: flex; gap: 6px; }
+.lb-nav button { border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; border-radius: 99px; padding: 6px 12px; font: 600 .85rem var(--sans); }
+.lb-player { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
+.lb-player audio { width: 100%; height: 40px; }
+.lb-row { display: flex; justify-content: space-between; gap: 8px; font: 500 .8rem var(--sans); color: var(--muted, #6b5f49); }
+.lb-pages { background: #fff; border-radius: 16px; padding: 6px; box-shadow: inset 0 0 0 1px #ecdfc0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.lb-pages canvas { display: block; max-width: 100%; }
+.lb-note { font: 400 .78rem var(--sans); color: var(--muted, #6b5f49); text-align: center; margin: 8px 0 0; }
+`;
+let styled = false, pdfjs = null;
+const loadPdfjs = async () => {
+  if (!pdfjs) { pdfjs = await import(new URL('vendor/pdf.min.mjs', location.href).href); pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', location.href).href; }
+  return pdfjs;
+};
+
+// back: a function that returns to the screen the library was opened from (the Torah reading)
+export async function renderLibrary(container, { back } = {}) {
+  if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
+  const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'ספרייה' }), el('p', { className: 'sub', textContent: 'תהלים, פרקי אבות, מגילות, תפילות ופיוטים, עם הקלטות של חזנים תימנים' }));
+  const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
+  container.replaceChildren(hero, body);
+  let index;
+  try { index = await fetch('library/index.json').then(r => r.json()); } catch { body.replaceChildren(el('p', { className: 'err', textContent: 'טעינת הספרייה נכשלה.' })); return; }
+  const cats = ORDER.map(k => (k === 'tehilim' ? { id: 'tehilim', name: 'תהלים', items: index.tehilim.map(t => ({ ...t, name: `פרק ${t.name}`, group: TEHILIM_BOOKS[t.book - 1] })) } : index.categories.find(c => c.id === k))).filter(Boolean);
+  const credit = el('p', { className: 'lb-note' }, 'הדפים וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com', target: '_blank', rel: 'noopener', textContent: '"מן חקנא" – הבית ליהדות תימן' }));
+
+  // ---- the list of categories
+  function home() {
+    body.replaceChildren(
+      back ? el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ לקריאת התורה', onclick: back })) : '',
+      el('div', { className: 'lb-cats' }, cats.map(c => el('button', { type: 'button', onclick: () => open(c) }, c.name, el('small', { textContent: `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}` })))),
+      credit);
+  }
+
+  // ---- one category: the item, its chazan, its recording and its page
+  async function open(cat, n) {
+    const saved = store.get();
+    let k = Math.max(0, cat.items.findIndex(x => x.n === (n ?? saved[cat.id]?.n)));
+    const pick = el('select', { ariaLabel: cat.name });
+    const groups = [...new Set(cat.items.map(x => x.group ?? ''))];
+    for (const g of groups) {
+      const opts = cat.items.map((x, i) => [x, i]).filter(([x]) => (x.group ?? '') === g).map(([x, i]) => el('option', { value: i, textContent: x.name }));
+      pick.append(...(g ? [el('optgroup', { label: g }, opts)] : opts));
+    }
+    const chazanSel = el('select', { ariaLabel: 'חזן' });
+    const audio = el('audio', { controls: true, preload: 'metadata' });
+    const speed = el('select', { ariaLabel: 'מהירות' }, [0.75, 1, 1.25, 1.5].map(v => el('option', { value: v, textContent: `×${v}` })));
+    speed.value = saved.speed ?? 1;
+    speed.onchange = () => { audio.playbackRate = +speed.value; store.set({ ...store.get(), speed: +speed.value }); };
+    const who = el('span');
+    const pages = el('div', { className: 'lb-pages' });
+    const go = i => { k = (i + cat.items.length) % cat.items.length; show(); };
+    body.replaceChildren(
+      el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ כל הספרייה', onclick: home }), back ? el('button', { type: 'button', textContent: 'לקריאת התורה', onclick: back }) : ''),
+      el('section', { className: 'card' },
+        el('h2', { textContent: cat.name, style: 'margin:0 0 8px' }),
+        el('div', { className: 'lb-bar' }, el('label', {}, cat.id === 'tehilim' ? 'פרק' : 'חלק', pick), el('label', {}, 'חזן', chazanSel),
+          el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: 'הקודם', onclick: () => go(k - 1) }), el('button', { type: 'button', textContent: 'הבא', onclick: () => go(k + 1) })))),
+      el('section', { className: 'card lb-player' }, audio, el('div', { className: 'lb-row' }, who, speed)),
+      pages, credit);
+    pick.onchange = () => go(+pick.value);
+    chazanSel.onchange = () => { const s = store.get(); store.set({ ...s, chazan: chazanSel.value }); setAudio(); };
+    let drawing = 0;
+    function setAudio() {
+      const x = cat.items[k], c = x.chazan.find(h => h.code === chazanSel.value) ?? x.chazan[0];
+      if (!c) { audio.removeAttribute('src'); who.textContent = 'אין הקלטה לחלק הזה'; return; }
+      audio.src = `${SITE}${enc(x.path)}${c.code}.mp3`;
+      audio.playbackRate = +speed.value;
+      who.textContent = c.name;
+    }
+    async function show() {
+      const x = cat.items[k];
+      pick.value = k;
+      store.set({ ...store.get(), [cat.id]: { n: x.n } });
+      const want = store.get().chazan;
+      chazanSel.replaceChildren(...x.chazan.map(h => el('option', { value: h.code, textContent: h.name })));
+      if (x.chazan.some(h => h.code === want)) chazanSel.value = want;
+      setAudio();
+      // the page: every page of the item's PDF, as wide as the screen
+      const my = ++drawing;
+      pages.replaceChildren(el('p', { className: 'sub', textContent: 'טוען את הדף…' }));
+      try {
+        const lib = await loadPdfjs();
+        const doc = await lib.getDocument({ url: `library/${x.path.replace(/^\/data\//, '')}.pdf`, isEvalSupported: false }).promise;
+        const out = [];
+        const width = Math.min(pages.clientWidth - 12, 900), dpr = Math.min(3, devicePixelRatio || 1);
+        for (let p = 1; p <= doc.numPages; p++) {
+          const page = await doc.getPage(p);
+          const s = width / page.view[2];
+          const c = document.createElement('canvas');
+          c.width = Math.round(page.view[2] * s * dpr); c.height = Math.round(page.view[3] * s * dpr); c.style.width = width + 'px';
+          const ctx = c.getContext('2d', { alpha: false }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: s * dpr }) }).promise;
+          if (my !== drawing) return;
+          out.push(c);
+        }
+        pages.replaceChildren(...out);
+      } catch {
+        if (my === drawing) pages.replaceChildren(el('p', { className: 'sub', textContent: 'הדף של החלק הזה עוד לא הועתק לאפליקציה. אפשר לשמוע את ההקלטה.' }));
+      }
+    }
+    show();
+  }
+  home();
+}
+export const LIBRARY_ICON = ICONS.book;

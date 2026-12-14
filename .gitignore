@@ -13,3 +13,4 @@ node_modules/
 
 # The tikkun pages of מן חקנא (about 190 MB): kept on this computer, not in git
 data/torah/**/*.pdf
+data/library/**/*.pdf

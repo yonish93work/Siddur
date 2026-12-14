@@ -4,6 +4,7 @@
 import { HDate, Sedra, Locale } from '@hebcal/core';
 import { ICONS } from '../icons.js';
 import { openMinhagane } from '../minhagane.js';
+import { renderLibrary } from '../library/index.js';
 
 const SITE = 'https://minhagane.com';
 const TAAMIM = /[֑-֯]/g;
@@ -122,7 +123,9 @@ let styled = false;
 // Chumash (the Shami custom). The first time, it follows the nusach chosen in the app.
 export async function renderTorah(container, { il = true, division = 'baladi' } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
-  const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'קריאת התורה' }), el('p', { className: 'sub', textContent: 'תיקון קוראים והקלטות של חזנים תימנים' }));
+  const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'קריאת התורה' }), el('p', { className: 'sub', textContent: 'תיקון קוראים והקלטות של חזנים תימנים' }),
+    // the library of "מן חקנא": Tehillim, Pirkei Avot, the Megillot, prayers and piyyutim (app/library)
+    el('button', { type: 'button', className: 'btn', style: 'margin-top:10px', textContent: '📚 תהלים, פרקי אבות, מגילות ועוד', onclick: () => renderLibrary(container, { back: () => renderTorah(container, { il, division }) }) }));
   const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
   container.replaceChildren(hero, body);
 
