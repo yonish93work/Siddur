@@ -10,3 +10,6 @@ node_modules/
 /New Siddur/
 /dist/
 /design-assets/
+
+# The tikkun pages of מן חקנא (about 190 MB): kept on this computer, not in git
+data/torah/**/*.pdf
