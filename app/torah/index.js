@@ -3,6 +3,7 @@
 // "מן חקנא", minhagane.com, with written permission). The recordings are played from minhagane.com.
 import { HDate, Sedra, Locale } from '@hebcal/core';
 import { ICONS } from '../icons.js';
+import { openMinhagane } from '../minhagane.js';
 
 const SITE = 'https://minhagane.com';
 const TAAMIM = /[֑-֯]/g;
@@ -144,7 +145,8 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     el('section', { className: 'card tr-player' }, credit, audio, el('div', { className: 'tr-row' }, chazanLine, timedNote),
       el('div', { className: 'tr-row' }, el('div', { style: 'display:flex;gap:6px;align-items:center' }, speed, loop, follow))),
     scroll,
-    el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', target: '_blank', rel: 'noopener', textContent: '"מן חקנא" – הבית ליהדות תימן' })));
+    el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', textContent: '"מן חקנא" – הבית ליהדות תימן', onclick: e => { e.preventDefault(); openMinhagane('/tikun2'); } })),
+    el('button', { type: 'button', className: 'btn', style: 'align-self:center', textContent: 'לתהלים, הלכה יומית ועוד – באתר מן חקנא', onclick: () => openMinhagane('/') }));
 
   let info = null, part = null, words = [], times = null, spans = [], parts = [];
   const shamiHere = () => st.division === 'shami' && info.shami?.length > 0;

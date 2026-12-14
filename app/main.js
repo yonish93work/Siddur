@@ -17,6 +17,7 @@ import { JERUSALEM, CITIES, situation, civilDate, addDays, prayerDate, zmanimLis
 import { openReader, closeReader } from './reader.js';
 import { SIDDURIM } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
+import { openMinhagane } from './minhagane.js';
 import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
 import pagesData from '../data/pages.json';
 import crops from '../data/crops.json';
@@ -306,6 +307,9 @@ function renderHome() {
       prayerButtons(dates, current),
       el('div', { className: 'head' }, el('h2', { textContent: 'גישה מהירה' }), timesLink),
       tiles(hd, dates.isToday && dates.current === 'arvit' ? 'night' : 'day'),
+      // the website "מן חקנא", inside the app (app/minhagane.js)
+      el('button', { type: 'button', className: 'card resume', onclick: () => openMinhagane('/') },
+        medal('scroll'), el('span', {}, el('b', { textContent: 'מן חקנא – הבית ליהדות תימן' }), el('small', { textContent: 'תהלים, הלכה יומית, מגילות, דיואן והקלטות' }))),
       times,
       specialCard(hd.greg()),
       shareCard(),
