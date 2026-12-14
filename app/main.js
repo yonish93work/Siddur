@@ -19,7 +19,8 @@ import { SIDDURIM } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
 import { renderLibrary } from './library/index.js';
 import { openMinhagane } from './minhagane.js';
-import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
+import './tichlal/index.js';
+import './rinat/index.js'; // סידור רינת ישראל, נוסח ספרד. To take it out: delete this line and the folder app/rinat. // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
 import pagesData from '../data/pages.json';
 import crops from '../data/crops.json';
 
@@ -171,7 +172,7 @@ function reopen(r) {
 
 // ---- "report a mistake": a ready message with everything needed to find the place
 async function report(plan, w) {
-  const lines = ['דיווח על טעות בסידור תפילת שלמה', `תפילה: ${plan.title}`, plan.sub ? `תאריך: ${plan.sub}` : '', w ? `מקום: ${w.segment}, עמוד ${w.page}` : '',
+  const lines = [`דיווח על טעות בשערי תפילה (סידור ${alt()?.name ?? 'תפילת שלמה'})`, `תפילה: ${plan.title}`, plan.sub ? `תאריך: ${plan.sub}` : '', w ? `מקום: ${w.segment}, עמוד ${w.page}` : '',
     `גרסה: ${__VERSION__}`, settings.special ? `הגדרה מיוחדת: ${SPECIAL[settings.special.kind]}` : '', '', 'מה לא נכון:'].filter((x, k, a) => x !== '' || a[k - 1] !== '');
   const text = lines.join('\n');
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
@@ -289,8 +290,8 @@ function renderHome() {
     el('header', { className: 'hero home-hero' },
       el('div', { className: 'fx glow' }), el('div', { className: 'fx sun' }), el('div', { className: 'fx ground' }),
       star,
-      el('h1', { className: 'gold', textContent: alt()?.name ?? 'תפילת שלמה' }),
-      el('div', { className: 'tagline' }, el('i'), el('span', { textContent: alt()?.nusach ?? 'נוסח תימן שאמי' }), el('i')),
+      el('h1', { className: 'gold', textContent: 'שערי תפילה' }),
+      el('div', { className: 'tagline' }, el('i'), el('span', { textContent: `${alt()?.name ?? 'תפילת שלמה'} · ${alt()?.nusach ?? 'נוסח תימן שאמי'}` }), el('i')),
       sunArc(dayDate, dates.isToday)),
     el('div', { className: 'stack lift' },
       el('section', { className: 'card daycard', ariaLabel: 'היום' },
@@ -351,12 +352,12 @@ function installCard() {
     return el('div', { className: 'card install' },
       el('div', { className: 'where' }, el('b', { textContent: '📲 להתקין את האפליקציה בלחיצה אחת' }), close),
       el('div', { style: 'margin:10px 0 6px' }, btn('התקן עכשיו', async () => { installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; renderHome(); }, 'btn primary')),
-      el('p', { className: 'sub', style: 'margin:0;font-size:.85rem', textContent: 'הסמל "תפילת שלמה" יופיע במסך הבית, והאפליקציה תעבוד גם בלי אינטרנט.' }));
+      el('p', { className: 'sub', style: 'margin:0;font-size:.85rem', textContent: 'הסמל "שערי תפילה" יופיע במסך הבית, והאפליקציה תעבוד גם בלי אינטרנט.' }));
   }
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const steps = ios
-    ? ['לפתוח את האתר ב-Safari', 'ללחוץ על כפתור השיתוף (ריבוע עם חץ למעלה)', 'לגלול ולבחור "הוספה למסך הבית"', 'ללחוץ "הוסף". הסמל "תפילת שלמה" יופיע במסך הבית']
-    : ['אם האתר נפתח בתוך וואטסאפ: שלוש נקודות ← "פתיחה ב-Chrome"', 'ב-Chrome: שלוש נקודות ← "התקנת אפליקציה" או "הוספה למסך הבית"', 'לאשר. הסמל "תפילת שלמה" יופיע במסך הבית'];
+    ? ['לפתוח את האתר ב-Safari', 'ללחוץ על כפתור השיתוף (ריבוע עם חץ למעלה)', 'לגלול ולבחור "הוספה למסך הבית"', 'ללחוץ "הוסף". הסמל "שערי תפילה" יופיע במסך הבית']
+    : ['אם האתר נפתח בתוך וואטסאפ: שלוש נקודות ← "פתיחה ב-Chrome"', 'ב-Chrome: שלוש נקודות ← "התקנת אפליקציה" או "הוספה למסך הבית"', 'לאשר. הסמל "שערי תפילה" יופיע במסך הבית'];
   return el('div', { className: 'card install' },
     el('div', { className: 'where' }, el('b', { textContent: '📲 להתקין את האפליקציה בטלפון' }), close),
     el('ol', {}, steps.map(t => el('li', { textContent: t }))),
@@ -556,8 +557,8 @@ function renderCalendar() {
 
 // ---- sharing the app with others: the phone's own share list, or copying the message where there is none
 // WhatsApp marks: *bold*, _italic_. The link comes early, so WhatsApp shows its picture (og:image in index.html).
-const SHARE_TEXT = url => `🕍 *תפילת שלמה*
-_סידור נוסח תימן שאמי_
+const SHARE_TEXT = url => `🕍 *שערי תפילה*
+_סידור לכל העדות: תימן שאמי ובלדי, ספרד ועוד_
 
 פותח את התפילה של היום, ומציג תפילה של "היום" (יעלה ויבוא, עננו, על הניסים...)
 📖 דפי הסידור המקורי.
@@ -577,7 +578,7 @@ function shareCard() {
   const share = async () => {
     const text = SHARE_TEXT(url);
     if (navigator.share) {
-      try { await navigator.share({ title: 'סידור תפילת שלמה', text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+      try { await navigator.share({ title: 'שערי תפילה', text }); return; } catch (e) { if (e?.name === 'AbortError') return; }
     }
     try { await navigator.clipboard.writeText(text); status.textContent = 'ההודעה הועתקה. אפשר להדביק אותה בוואטסאפ.'; return; } catch { /* no clipboard */ }
     open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
@@ -701,7 +702,7 @@ function renderSettings() {
         check('adjacent', 'מנחה וערבית סמוכות', 'במנחה בלי תחנון ובלי עלינו, עמוד 125')),
       shareCard(),
       el('p', { className: 'draft' }, 'הסידור נשמר בטלפון בפתיחה הראשונה (כ-13 מגה), ואחר כך עובד גם בלי אינטרנט. ', saved),
-      el('p', { className: 'draft', textContent: `גרסה ${__VERSION__}. סידור תפילת שלמה, נוסח תימן שאמי. המיקום וההגדרות נשארים בטלפון ואינם נשלחים. תמונות הרקע: כתב יד של רבי שלום שבזי (תכלאל, 1676) וכתב יד תימני של "מורה נבוכים", נחלת הכלל.` })));
+      el('p', { className: 'draft', textContent: `גרסה ${__VERSION__}. שערי תפילה – סידור לכל העדות: תפילת שלמה (נוסח תימן שאמי), תכלאל (נוסח בלדי), רינת ישראל (נוסח ספרד). המיקום וההגדרות נשארים בטלפון ואינם נשלחים. תמונות הרקע: כתב יד של רבי שלום שבזי (תכלאל, 1676) וכתב יד תימני של "מורה נבוכים", נחלת הכלל.` })));
   const report = async () => {
     if (!saved.isConnected) return;
     // The whole app is saved once the background worker (sw.js) has finished installing.
@@ -776,7 +777,7 @@ chooseNusach();
 // ---- on the first opening: which nusach the user prays in (it can be changed in the settings at any time)
 function chooseNusach() {
   if (settings.siddurChosen || !SIDDURIM.size) return;
-  const COMING = ['נוסח ספרד', 'אשכנז', 'עדות המזרח', 'מרוקו'];
+  const COMING = ['אשכנז', 'עדות המזרח', 'מרוקו'];
   const pickOne = id => { settings.siddur = id; settings.siddurChosen = true; save(); box.remove(); go('home'); };
   const option = (id, name, nusach) => el('button', { type: 'button', className: 'card nus', onclick: () => pickOne(id) }, el('b', { textContent: name }), el('small', { textContent: nusach }));
   const box = el('div', { className: 'nus-wrap', role: 'dialog', ariaModal: 'true', ariaLabel: 'בחירת נוסח' },
@@ -784,7 +785,7 @@ function chooseNusach() {
       el('h2', { className: 'gold', textContent: 'באיזה נוסח אתם מתפללים?' }),
       el('p', { className: 'sub', textContent: 'אפשר להחליף בכל רגע בהגדרות.' }),
       option('shlomo', 'תפילת שלמה', 'תימן · נוסח שאמי'),
-      ...[...SIDDURIM].map(([id, x]) => option(id, x.name, `תימן · ${x.nusach}`)),
+      ...[...SIDDURIM].map(([id, x]) => option(id, x.name, `${x.family ?? 'תימן'} · ${x.nusach}`)),
       el('p', { className: 'sub', style: 'margin:10px 0 0;font-size:.85rem', textContent: `בקרוב: ${COMING.join(' · ')}` })));
   document.body.append(box);
 }
