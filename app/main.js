@@ -17,6 +17,7 @@ import { JERUSALEM, CITIES, situation, civilDate, addDays, prayerDate, zmanimLis
 import { openReader, closeReader } from './reader.js';
 import { SIDDURIM } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
+import { renderLibrary } from './library/index.js';
 import { openMinhagane } from './minhagane.js';
 import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
 import pagesData from '../data/pages.json';
@@ -719,13 +720,17 @@ function go(name, keepScroll = false) {
   $('nav').hidden = false;
   for (const b of $('nav').children) b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   updateSky();
-  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami' }) })[name]();
+  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: openLibrary })[name]();
   if (!keepScroll) scrollTo(0, 0);
 }
 // The "קריאת התורה" tab opens the website "מן חקנא" inside the app, for now (the owner's choice, 2026-12-14). Our own
 // Torah screen (app/torah) is kept and its data is being copied; to bring it back, remove the first condition.
-// (?ourtorah in the address shows our own screen, to check it)
-const TORAH_FROM_SITE = !new URLSearchParams(location.search).has('ourtorah');
+// The "ספרייה" tab: the library (app/library), whose first card is the Torah reading (app/torah).
+function openLibrary() {
+  const torah = () => renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami', back: openLibrary });
+  renderLibrary($('torah'), { torah, site: () => openMinhagane('/') });
+}
+const TORAH_FROM_SITE = false;
 $('nav').onclick = e => {
   const t = e.target.closest('button')?.dataset.go;
   if (t === 'torah' && TORAH_FROM_SITE) { openMinhagane('/tikun2'); return; }

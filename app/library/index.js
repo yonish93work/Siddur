@@ -19,6 +19,8 @@ const TEHILIM_BOOKS = ['ספר ראשון', 'ספר שני', 'ספר שלישי'
 const CSS = `
 .lb-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .lb-cats button { border: 1px solid var(--line, #e3d6bb); background: linear-gradient(180deg, var(--card, #fff), var(--card2, #f8f0e0)); border-radius: 18px; padding: 14px 10px; font: 700 1rem var(--serif); color: inherit; text-align: center; box-shadow: var(--shadow); }
+.lb-cats .lb-main { grid-column: 1 / -1; background: var(--navy, #0f2346); color: var(--goldtext, #f3d27a); font-size: 1.2rem; }
+.lb-cats .lb-main small { color: var(--brand-ink, #f7eedb); }
 .lb-cats small { display: block; font: 500 .75rem var(--sans); color: var(--muted, #6b5f49); margin-top: 3px; }
 .lb-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .lb-bar label { display: flex; flex-direction: column; gap: 3px; font: 600 .78rem var(--sans); color: var(--muted, #6b5f49); flex: 1 1 150px; }
@@ -39,7 +41,8 @@ const loadPdfjs = async () => {
 };
 
 // back: a function that returns to the screen the library was opened from (the Torah reading)
-export async function renderLibrary(container, { back } = {}) {
+// torah: opens the Torah reading (the first card); site: opens the full website of מן חקנא (the last card)
+export async function renderLibrary(container, { back, torah, site } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
   const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'ספרייה' }), el('p', { className: 'sub', textContent: 'תהלים, פרקי אבות, מגילות, תפילות ופיוטים, עם הקלטות של חזנים תימנים' }));
   const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
@@ -53,7 +56,10 @@ export async function renderLibrary(container, { back } = {}) {
   function home() {
     body.replaceChildren(
       back ? el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ לקריאת התורה', onclick: back })) : '',
-      el('div', { className: 'lb-cats' }, cats.map(c => el('button', { type: 'button', onclick: () => open(c) }, c.name, el('small', { textContent: `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}` })))),
+      el('div', { className: 'lb-cats' },
+        torah ? el('button', { type: 'button', className: 'lb-main', onclick: torah }, 'קריאת התורה', el('small', { textContent: 'תיקון קוראים והקלטות, פרשת השבוע' })) : '',
+        cats.map(c => el('button', { type: 'button', onclick: () => open(c) }, c.name, el('small', { textContent: `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}` }))),
+        site ? el('button', { type: 'button', onclick: site }, 'האתר המלא', el('small', { textContent: 'מן חקנא – הלכה יומית, חדשות ועוד' })) : ''),
       credit);
   }
 
@@ -76,7 +82,7 @@ export async function renderLibrary(container, { back } = {}) {
     const pages = el('div', { className: 'lb-pages' });
     const go = i => { k = (i + cat.items.length) % cat.items.length; show(); };
     body.replaceChildren(
-      el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ כל הספרייה', onclick: home }), back ? el('button', { type: 'button', textContent: 'לקריאת התורה', onclick: back }) : ''),
+      el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ כל הספרייה', onclick: home })),
       el('section', { className: 'card' },
         el('h2', { textContent: cat.name, style: 'margin:0 0 8px' }),
         el('div', { className: 'lb-bar' }, el('label', {}, cat.id === 'tehilim' ? 'פרק' : 'חלק', pick), el('label', {}, 'חזן', chazanSel),
