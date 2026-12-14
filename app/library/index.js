@@ -127,7 +127,7 @@ export async function renderLibrary(container, { back, torah, site } = {}) {
         }
         pages.replaceChildren(...out);
       } catch {
-        if (my === drawing) pages.replaceChildren(el('p', { className: 'sub', textContent: 'הדף של החלק הזה עוד לא הועתק לאפליקציה. אפשר לשמוע את ההקלטה.' }));
+        if (my === drawing) pages.replaceChildren(el('p', { className: 'sub', textContent: 'לחלק הזה יש הקלטה בלבד, בלי דף כתוב (כך גם באתר מן חקנא).' }));
       }
     }
     show();
