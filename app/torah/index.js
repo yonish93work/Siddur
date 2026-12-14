@@ -76,6 +76,14 @@ const CSS = `
 .tr-flow .tr-v { position: static; margin-inline-end: 4px; }
 .tr-w { border-radius: 4px; padding: 0 1px; cursor: pointer; }
 .tr-w.now { background: rgba(255, 210, 70, .75); box-shadow: 0 0 0 2px rgba(255, 210, 70, .75); }
+/* the tikkun page itself */
+.tr-pdf { padding: 6px; overflow-x: auto; background: #fff; }
+.tp-pdf { position: relative; margin: 0 auto; }
+.tp-pdf canvas { display: block; }
+.tp-hit { position: absolute; border-radius: 3px; cursor: pointer; mix-blend-mode: multiply; }
+.tr-stops .tp-hit.last { background: #e4e2de; }
+.tp-hit.now { background: rgba(255, 210, 70, .8); }
+html.dark .tr-pdf { background: #fff; }
 /* the tikkun page: lines of the scroll at the height of the printed page, words placed as printed */
 .tr-page { padding-inline: 8px; }
 .tp-page { display: flex; flex-direction: column; align-items: center; }
@@ -139,7 +147,7 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     el('button', { type: 'button', textContent: t, title: v === 'baladi' ? 'חלוקת העליות של בני בלדי' : 'חלוקת העליות כבחומש, כמנהג השאמי', ariaPressed: String(st.division === v), onclick: e => {
       st.division = v; save(); [...divSeg.children].forEach(b => b.ariaPressed = String(b === e.currentTarget)); loadPortion();
     } })));
-  const stopsBtn = el('button', { type: 'button', className: 'tr-small', textContent: 'מעמידים', ariaPressed: String(st.stops), title: 'סימון המקומות שבהם עוצרים', onclick: () => { st.stops = !st.stops; stopsBtn.ariaPressed = String(st.stops); scroll.classList.toggle('tr-stops', st.stops); save(); } });
+  const stopsBtn = el('button', { type: 'button', className: 'tr-small', textContent: 'מעמידים', ariaPressed: String(st.stops), title: 'סימון המקומות שבהם עוצרים', onclick: () => { st.stops = !st.stops; stopsBtn.ariaPressed = String(st.stops); scroll.classList.toggle('tr-stops', st.stops); save(); if (scroll.classList.contains('tr-pdf')) draw(); } });
   const zoom = k => { st.size = Math.min(2.4, Math.max(1, +(st.size + k).toFixed(2))); save(); fit(); };
   const audio = el('audio', { controls: true, preload: 'metadata' });
   const speed = el('select', { ariaLabel: 'מהירות' }, [0.75, 1, 1.25, 1.5].map(v => el('option', { value: v, textContent: `×${v}` })));
@@ -284,7 +292,66 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     scroll.style.setProperty('--fr', `${measure('.tp-read .tr-w').toFixed(2)}px`);
     scroll.style.setProperty('--fc', `${measure('.tp-clean .tp-w').toFixed(2)}px`);
   }
-  function draw() {
+  // ---- the tikkun page itself (<aliyah>.pdf, copied from "מן חקנא"): shown as it is, as on their site. On it are
+  // painted the red te'amim (the site's rectangles around each te'am מעמיד: the ink inside turns red, the paper stays
+  // white), the grey marker of the main stops, and the word being read. The two-column page holds the reading on the
+  // right and the text as in the scroll on the left; "קריאה" and "נקי" show one of them.
+  let pdfjs = null, pdfDoc = null, pdfFor = '', pdfHere = new Map();
+  async function hasPdf() {
+    const url = `torah/${st.id}/${part.file}.pdf`;
+    if (!pdfHere.has(url)) pdfHere.set(url, await fetch(url, { method: 'HEAD' }).then(r => r.ok && /pdf/.test(r.headers.get('content-type') ?? 'pdf')).catch(() => false));
+    return pdfHere.get(url) ? url : null;
+  }
+  let drawing = 0;
+  async function drawPdf(url) {
+    const my = ++drawing;
+    if (!pdfjs) { pdfjs = await import(new URL('vendor/pdf.min.mjs', location.href).href); pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', location.href).href; }
+    if (pdfFor !== url) { pdfDoc = await pdfjs.getDocument({ url, isEvalSupported: false }).promise; pdfFor = url; }
+    const page = await pdfDoc.getPage(1);
+    if (my !== drawing) return;
+    const [, , Wb, Hb] = page.view;
+    const [Wr, Hr] = layout.size ?? [211, Hb];
+    const off = Wb - Wr; // the reading column is the right part of the page
+    const [x0, x1] = st.view === 'read' ? [off, Wb] : st.view === 'clean' ? [0, off] : [0, Wb];
+    const cssW = Math.round((scroll.clientWidth - 12) * Math.min(1.6, Math.max(.8, st.size / 1.35)));
+    const k = cssW / (x1 - x0), dpr = Math.min(3, devicePixelRatio || 1);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round((x1 - x0) * k * dpr); canvas.height = Math.round(Hb * k * dpr);
+    canvas.style.width = cssW + 'px';
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: k * dpr, offsetX: -x0 * k * dpr }) }).promise;
+    if (my !== drawing) return;
+    const X = (x) => (off + x / 100 * Wr - x0) * k; // % of the reading page → css px on the canvas
+    const Y = (y) => y / 100 * Hr * k;
+    // the red te'amim: "screen" turns the black ink red and leaves the white paper white
+    if (st.stops && st.view !== 'clean' && layout.red?.length) {
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = '#d0021b';
+      for (let i = 0; i < layout.red.length; i += 4) {
+        const [x, y, w, h] = layout.red.slice(i, i + 4);
+        ctx.fillRect((X(x) - .6) * dpr, (Y(y) - .6) * dpr, (w / 100 * Wr * k + 1.2) * dpr, (h / 100 * Hr * k + 1.2) * dpr);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // the words: a box over each word of the reading, for the grey stops, the word being read, and a tap to hear it
+    const box = el('div', { className: 'tp-pdf', style: `width:${cssW}px` }, canvas);
+    spans = [];
+    if (st.view !== 'clean' && layout.box) {
+      const flags = words.flatMap(l => l[2].flat()).map(w => (Array.isArray(w) ? w[1] ?? 0 : 0));
+      for (let i = 0; i * 4 < layout.box.length; i++) {
+        const [x, y, w, h] = layout.box.slice(i * 4, i * 4 + 4);
+        const d = el('div', { className: `tp-hit${flags[i] & 2 ? ' last' : ''}`, onclick: () => seek(i) });
+        Object.assign(d.style, { left: X(x) + 'px', top: Y(y) + 'px', width: w / 100 * Wr * k + 'px', height: h / 100 * Hr * k + 'px' });
+        spans[i] = d; box.append(d);
+      }
+    }
+    scroll.replaceChildren(box);
+    lit = -1; tick();
+  }
+  async function draw() {
+    const url = part && !part.haftara && layout ? await hasPdf() : null;
+    scroll.classList.toggle('tr-pdf', !!url);
+    if (url) { scroll.classList.remove('tr-page', 'tr-flow', 'tr-both', 'tr-only-read', 'tr-only-clean'); drawPdf(url); return; }
     scroll.classList.toggle('tr-page', !!layout && !part?.haftara);
     scroll.classList.toggle('tr-both', st.view === 'both' && !part?.haftara);
     scroll.classList.toggle('tr-only-read', st.view === 'read' || !!part?.haftara);
@@ -317,6 +384,7 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
   // A line of the scroll stays one row, as in the printed tikkun: when the longest line does not fit, the text is made
   // smaller (never larger than the size chosen with א+ / א-).
   function fit() {
+    if (scroll.classList.contains('tr-pdf')) { clearTimeout(fit.t); fit.t = setTimeout(draw, 200); return; }
     if (layout && !part?.haftara) { fitPage(); return; }
     scroll.style.fontSize = `${st.size}rem`;
     scroll.style.removeProperty('--rw'); scroll.style.removeProperty('--cw');

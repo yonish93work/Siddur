@@ -9,7 +9,9 @@
 // Run: node tools/torah/import.mjs ויגש ויחי שמות     (some readings, by name)
 //      node tools/torah/import.mjs all                (everything, about 96 readings)
 // Readings copied before are kept; "fresh" copies everything again, "retext" the text and page layout only
-// (keeping the timings). Pages are fetched one at a time, slowly.
+// (keeping the timings). "pdf" also copies the tikkun page itself (<aliyah>.pdf, the two-column page, about 165 KB),
+// which the app shows as it is, painting on it the red te'amim, the grey stops and the word being read.
+// Pages are fetched one at a time, slowly.
 // Every copied aliyah is checked word by word against the site's text before it is saved (see check()).
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -69,6 +71,12 @@ async function page(folder, n, t) {
   const boxes = await get(`${folder}_align/${n}.boxes.json`);
   if (!boxes?.boxes?.length) return {};
   const pos = boxes.boxes.flatMap(b => [Math.round(b.x * 100) / 100, Math.round(b.w * 100) / 100]);
+  // the full box of each word [x, y, w, h] in % of the reading page, and the size of that page in points
+  const box = boxes.boxes.flatMap(b => [b.x, b.y, b.w, b.h].map(v => Math.round(v * 1000) / 1000));
+  const size = boxes.pages?.[0] ? [boxes.pages[0].w, boxes.pages[0].h] : null;
+  // the red te'amim: the site's rectangles around each te'am מעמיד, in % of the reading page
+  const stops = await get(`${folder}_align/${n}.stops.json`);
+  const red = (stops?.marks ?? []).flatMap(m => [m.x, m.y, m.w, m.h].map(v => Math.round(v * 1000) / 1000));
   // the marks: text on the page that is not one of the words, has letters, and is not a verse or chapter number
   // in the margin (those come with the text)
   const notes = [], margin = [], stars = [];
@@ -119,7 +127,7 @@ async function page(folder, n, t) {
   // A large chapter number may stand a little above its line: it belongs with verse א.
   margin.forEach((m, k) => { if (m?.[1] && m[0] !== 'א' && margin[k + 1]?.[0] === 'א') { margin[k + 1][1] = m[1]; m[1] = ''; if (!m[0]) margin[k] = null; } });
   // margin: by line, [verse, chapter] as printed on the page (the text file of the site has some verses wrong)
-  return { pos, notes, stars, margin: margin.map(m => m ?? null) };
+  return { pos, box, size, red, notes, stars, margin: margin.map(m => m ?? null) };
 }
 
 // Word timings: a flat list [start0, end0, start1, end1, ...] in tenths of a second, by word number.
@@ -147,6 +155,8 @@ async function aliyah(folder, n, audio, file, dir, name = '') {
   let words = old?.words;
   if (!words) { words = {}; for (const c of audio) { const w = await get(`${folder}_align/${n}${c}.words.json`); if (w) words[c] = compactWords(w, text.words); } }
   writeFileSync(out, JSON.stringify({ lines, count: text.words, words, haftara: !text.lines, ...(await page(folder, n, text)) }));
+  // the tikkun page itself (the two columns: the reading, and the text as in the scroll)
+  if (wanted.includes('pdf') && text.lines) { const pdf = await get(`${folder}${n}.pdf`, 'bytes'); if (pdf) writeFileSync(join(dir, `${file}.pdf`), pdf); }
   return { timed: Object.keys(words), haftara: !text.lines };
 }
 

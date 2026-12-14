@@ -1,18 +1,41 @@
 // Makes "Keter YG" with the stop te'amim (טעמים מעמידים) drawn in red: app/torah/fonts/KeterYG-Red.ttf.
 // The red is part of the glyph of the te'am (an OpenType colour table, COLR/CPAL), so only the te'am is red, and
 // the nikud under or over the same letter keeps its place and its colour. Nothing else in the font changes.
-// Run: node tools/torah/make-red-font.mjs
+// Run: node tools/torah/make-red-font.mjs                       (Keter YG → app/torah/fonts/KeterYG-Red.ttf)
+//      node tools/torah/make-red-font.mjs <font> <out>         (any TrueType / OpenType / WOFF font)
+//      node tools/torah/make-red-font.mjs <font> <out> 059C,059E 17130c   (other marks, another colour)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const DIR = fileURLToPath(new URL('../../app/torah/fonts/', import.meta.url));
 // The te'amim that are always a stop in the text of "מן חקנא" (checked over all the portions by verify.mjs).
 // Geresh (U+059C) is a stop only on some words: those are coloured by the page instead.
 export const RED = [0x0591, 0x0592, 0x0593, 0x0594, 0x0595, 0x0597, 0x059B, 0x059E, 0x05A0, 0x05A1];
-const COLOR = [0xd0, 0x02, 0x1b]; // #d0021b, as on the site
+// A fifth argument "hide=05D1" makes those letters fully transparent (a helper font that draws only its marks).
+const [, , , , marksArg, colorArg, hideArg] = process.argv;
+const HIDE = hideArg?.startsWith('hide=') ? hideArg.slice(5).split(',').map(h => parseInt(h, 16)) : [];
+const MARKS = marksArg ? marksArg.split(',').map(h => parseInt(h, 16)) : RED;
+const hex = colorArg ?? 'd0021b'; // #d0021b, the red of the site
+const COLOR = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-const src = readFileSync(join(DIR, 'KeterYG-Medium.ttf'));
+const [inPath = join(DIR, 'KeterYG-Medium.ttf'), outPath = join(DIR, 'KeterYG-Red.ttf')] = process.argv.slice(2);
+// a WOFF font is unpacked to a plain one first
+function sfnt(b) {
+  if (b.toString('latin1', 0, 4) !== 'wOFF') return b;
+  const n = b.readUInt16BE(12), flavor = b.readUInt32BE(4), dir = [];
+  for (let i = 0; i < n; i++) { const o = 44 + i * 20; dir.push({ tag: b.toString('latin1', o, o + 4), off: b.readUInt32BE(o + 4), comp: b.readUInt32BE(o + 8), orig: b.readUInt32BE(o + 12) }); }
+  const head = Buffer.alloc(12 + n * 16); head.writeUInt32BE(flavor, 0); head.writeUInt16BE(n, 4);
+  let off = head.length; const parts = [head];
+  dir.forEach((t, i) => {
+    const raw = b.subarray(t.off, t.off + t.comp), data = t.comp < t.orig ? inflateSync(raw) : Buffer.from(raw);
+    head.write(t.tag, 12 + i * 16, 'latin1'); head.writeUInt32BE(off, 12 + i * 16 + 8); head.writeUInt32BE(data.length, 12 + i * 16 + 12);
+    const pad = Buffer.alloc((4 - (data.length % 4)) % 4); parts.push(data, pad); off += data.length + pad.length;
+  });
+  return Buffer.concat(parts);
+}
+const src = sfnt(readFileSync(inPath));
 const dv = new DataView(src.buffer, src.byteOffset, src.byteLength);
 const tag = o => String.fromCharCode(src[o], src[o + 1], src[o + 2], src[o + 3]);
 const n = dv.getUint16(4);
@@ -38,8 +61,11 @@ function glyphOf(cp) {
   }
   return 0;
 }
-const glyphs = [...new Set(RED.map(glyphOf).filter(Boolean))].sort((a, b) => a - b);
-if (glyphs.length !== RED.length) throw new Error(`found ${glyphs.length} of ${RED.length} te'amim in the font`);
+const marks = [...new Set(MARKS.map(glyphOf).filter(Boolean))];
+if (marks.length !== MARKS.length) console.warn(`note: the font has ${marks.length} of the ${MARKS.length} marks`);
+// each coloured glyph with its colour: 0 = the colour given, 1 = transparent (the hidden letters)
+const colours = new Map([...marks.map(g => [g, 0]), ...HIDE.map(glyphOf).filter(Boolean).map(g => [g, 1])]);
+const glyphs = [...colours.keys()].sort((a, b) => a - b);
 
 // ---- COLR version 0: each red glyph is drawn as itself, in colour 0 of the palette
 const colr = Buffer.alloc(14 + glyphs.length * 6 + glyphs.length * 4);
@@ -47,12 +73,12 @@ colr.writeUInt16BE(0, 0); colr.writeUInt16BE(glyphs.length, 2); colr.writeUInt32
 colr.writeUInt32BE(14 + glyphs.length * 6, 8); colr.writeUInt16BE(glyphs.length, 12);
 glyphs.forEach((g, k) => {
   colr.writeUInt16BE(g, 14 + k * 6); colr.writeUInt16BE(k, 16 + k * 6); colr.writeUInt16BE(1, 18 + k * 6);
-  const l = 14 + glyphs.length * 6 + k * 4; colr.writeUInt16BE(g, l); colr.writeUInt16BE(0, l + 2);
+  const l = 14 + glyphs.length * 6 + k * 4; colr.writeUInt16BE(g, l); colr.writeUInt16BE(colours.get(g), l + 2);
 });
-// ---- CPAL version 0: one palette with one colour (stored blue, green, red, alpha)
-const cpal = Buffer.alloc(14 + 4);
-cpal.writeUInt16BE(0, 0); cpal.writeUInt16BE(1, 2); cpal.writeUInt16BE(1, 4); cpal.writeUInt16BE(1, 6); cpal.writeUInt32BE(14, 8); cpal.writeUInt16BE(0, 12);
-cpal[14] = COLOR[2]; cpal[15] = COLOR[1]; cpal[16] = COLOR[0]; cpal[17] = 0xff;
+// ---- CPAL version 0: one palette of two colours (stored blue, green, red, alpha): the colour, and transparent
+const cpal = Buffer.alloc(14 + 8);
+cpal.writeUInt16BE(0, 0); cpal.writeUInt16BE(2, 2); cpal.writeUInt16BE(1, 4); cpal.writeUInt16BE(2, 6); cpal.writeUInt32BE(14, 8); cpal.writeUInt16BE(0, 12);
+cpal[14] = COLOR[2]; cpal[15] = COLOR[1]; cpal[16] = COLOR[0]; cpal[17] = 0xff; // cpal[18..21] = 0: transparent
 
 // ---- write the font again with the two new tables (sorted by tag, 4-byte aligned, with checksums)
 tables.push({ tag: 'COLR', data: colr }, { tag: 'CPAL', data: cpal });
@@ -74,5 +100,5 @@ tables.forEach((t, i) => {
 const out = Buffer.concat(parts);
 const headAt = out.readUInt32BE(12 + tables.findIndex(t => t.tag === 'head') * 16 + 8);
 out.writeUInt32BE((0xb1b0afba - sum(out)) >>> 0, headAt + 8);
-writeFileSync(join(DIR, 'KeterYG-Red.ttf'), out);
-console.log(`KeterYG-Red.ttf: ${glyphs.length} te'amim in red (glyphs ${glyphs.join(', ')})`);
+writeFileSync(outPath, out);
+console.log(`${outPath.split(/[\\/]/).pop()}: ${marks.length} marks coloured${HIDE.length ? `, ${HIDE.length} letters hidden` : ''}`);
