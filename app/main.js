@@ -307,9 +307,6 @@ function renderHome() {
       prayerButtons(dates, current),
       el('div', { className: 'head' }, el('h2', { textContent: 'גישה מהירה' }), timesLink),
       tiles(hd, dates.isToday && dates.current === 'arvit' ? 'night' : 'day'),
-      // the website "מן חקנא", inside the app (app/minhagane.js)
-      el('button', { type: 'button', className: 'card resume', onclick: () => openMinhagane('/') },
-        medal('scroll'), el('span', {}, el('b', { textContent: 'מן חקנא – הבית ליהדות תימן' }), el('small', { textContent: 'תהלים, הלכה יומית, מגילות, דיואן והקלטות' }))),
       times,
       specialCard(hd.greg()),
       shareCard(),
@@ -725,7 +722,14 @@ function go(name, keepScroll = false) {
   ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami' }) })[name]();
   if (!keepScroll) scrollTo(0, 0);
 }
-$('nav').onclick = e => { const t = e.target.closest('button')?.dataset.go; if (t) go(t); };
+// The "קריאת התורה" tab opens the website "מן חקנא" inside the app, for now (the owner's choice, 2026-12-14). Our own
+// Torah screen (app/torah) is kept and its data is being copied; to bring it back, remove the first condition.
+const TORAH_FROM_SITE = true;
+$('nav').onclick = e => {
+  const t = e.target.closest('button')?.dataset.go;
+  if (t === 'torah' && TORAH_FROM_SITE) { openMinhagane('/tikun2'); return; }
+  if (t) go(t);
+};
 
 // ---- keeping everyone on the newest version
 // A new version installs itself in the background. If the user is not in the middle of a prayer the page reloads
