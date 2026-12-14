@@ -75,12 +75,27 @@ const CSS = `
 .tr-flow .tr-v { position: static; margin-inline-end: 4px; }
 .tr-w { border-radius: 4px; padding: 0 1px; cursor: pointer; }
 .tr-w.now { background: rgba(255, 210, 70, .75); box-shadow: 0 0 0 2px rgba(255, 210, 70, .75); }
+/* the tikkun page: lines of the scroll at the height of the printed page, words placed as printed */
+.tr-page { padding-inline: 8px; }
+.tp-page { display: flex; flex-direction: column; align-items: center; }
+.tp-line { display: flex; flex-direction: row; gap: 24px; justify-content: center; }
+.tp-read, .tp-clean { position: relative; width: var(--P, 320px); height: calc(var(--P, 320px) * .0704); }
+.tr-only-read .tp-clean, .tr-only-clean .tp-read { display: none; }
+.tp-read > *, .tp-clean > * { position: absolute; top: 0; height: 100%; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.tp-read .tr-w { font-family: "Keter YG", serif; font-size: var(--fr, 16px); -webkit-text-stroke: .022em currentColor; line-height: 1; }
+.tp-read > .tr-w.mm, .tp-read > .tr-w { position: absolute; display: flex; } /* (the stop words too: their own rule below would put them back in the flow) */
+.tp-clean .tp-w { font-family: "Stam Ashkenaz", "Keter YG", serif; font-size: var(--fc, 16px); color: #14110c; line-height: 1; }
+.tp-v { right: -4px; width: auto; transform: translateX(100%); font: 600 calc(var(--P) * .03) var(--sans); color: #8a7348; }
+.tp-ch { right: -4px; transform: translateX(calc(100% + 1.4em)); font: 800 calc(var(--P) * .055) var(--serif); color: #5a4520; }
+.tp-note { font: 700 calc(var(--P) * .03) var(--serif); color: #5a4520; }
+.tp-star { font-size: calc(var(--P) * .035); color: #6b5f49; }
+.tr-page .tr-w.mm .red { inset: 0; display: flex; align-items: center; justify-content: center; }
 /* מעמידים: the word where the reader stops, on a grey marker, with its te'am in red. The red is a copy of the word
    under the black one, and the black one has that te'am taken out, so only the te'am shows in red. */
 .tr-w.mm { position: relative; display: inline-block; }
 .tr-w.mm .red { position: absolute; inset: 0 1px; color: #d0021b; visibility: hidden; }
 .tr-w.mm .ink { position: relative; }
-.tr-stops .tr-w.mm { background: #e4e2de; }
+.tr-stops .tr-w.last { background: #e4e2de; border-radius: 3px; }
 .tr-stops .tr-w.mm .red { visibility: visible; }
 .tr-w.mm.now { background: rgba(255, 210, 70, .75); }
 .tr-credit { margin: 0; text-align: center; font: 600 .82rem var(--sans); color: var(--gold-dark, #9a7428); }
@@ -89,7 +104,7 @@ const CSS = `
 .tr-note { font: 400 .78rem var(--sans); color: var(--muted, #6b5f49); text-align: center; margin: 8px 0 0; }
 html.dark .tr-scroll, body.night .tr-scroll { background: #11141a; color: #ece5d3; box-shadow: inset 0 0 0 1px #2a2f38; }
 html.dark .tr-w.now { background: rgba(255, 210, 70, .35); box-shadow: none; }
-html.dark .tr-clean { color: #ece5d3; } html.dark .tr-stops .tr-w.mm { background: #2c3038; } html.dark .tr-w.mm .red { color: #ff5a4f; }
+html.dark .tr-clean, html.dark .tp-clean .tp-w { color: #ece5d3; } html.dark .tr-stops .tr-w.last { background: #2c3038; } html.dark .tr-w.mm .red { color: #ff5a4f; }
 `;
 let styled = false;
 
@@ -151,7 +166,7 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', textContent: '"מן חקנא" – הבית ליהדות תימן', onclick: e => { e.preventDefault(); openMinhagane('/tikun2'); } })),
     el('button', { type: 'button', className: 'btn', style: 'align-self:center', textContent: 'לתהלים, הלכה יומית ועוד – באתר מן חקנא', onclick: () => openMinhagane('/') }));
 
-  let info = null, part = null, words = [], times = null, spans = [], parts = [];
+  let info = null, part = null, words = [], times = null, spans = [], parts = [], layout = null;
   const shamiHere = () => st.division === 'shami' && info.shami?.length > 0;
   async function loadPortion() {
     info = await json(`torah/${st.id}/info.json`);
@@ -170,6 +185,7 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     part = parts.find(p => p.n === st.n);
     const data = await json(`torah/${st.id}/${part.file}.json`);
     words = data.lines;
+    layout = data.pos ? data : null; // the place of each word on the tikkun page, when copied
     // the chazanim who recorded this aliyah; the one chosen before if he did
     const here = info.chazan.filter(c => part.audio.includes(c.code));
     chazanSel.replaceChildren(...here.map(c => el('option', { value: c.code, textContent: c.name })));
@@ -197,7 +213,8 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
   // A word of the reading. At a stop (מעמידים) its te'am is shown in red: a red copy under a black copy without it.
   function readWord(t, f, stop, k) {
     const span = el('span', { className: 'tr-w', onclick: () => seek(k) });
-    if (f & 2) {
+    if (f & 2) span.classList.add('last');
+    if ((f & 1 && stop) || f & 2) {
       const plain = stop ? t.split(stop).join('') : t.replace(TAAMIM, '');
       span.classList.add('mm');
       span.append(el('span', { className: 'red', ariaHidden: 'true', textContent: t }), el('span', { className: 'ink', textContent: plain }));
@@ -205,13 +222,79 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
     } else span.textContent = t;
     return span;
   }
-  function draw() {
+  // ---- the tikkun page: each word where the printed tikkun has it (x and width in % of the page), the verse and
+  // chapter numbers in the margin as printed, the marks among the words ("(שני)", "❧ג'ד'ו'☙"), and ☆ in the space
+  // between paragraphs. The clean text, on the left, has its words at the same places.
+  function drawPage() {
     spans = [];
+    const flat = words.flatMap(l => l[2].flat());
+    const pos = k => [layout.pos[k * 2], layout.pos[k * 2 + 1]];
     let i = 0;
-    scroll.classList.toggle('tr-flow', !!part?.haftara);
+    const lines = words.map(([v, split, segs], li) => {
+      const read = el('div', { className: 'tp-read' }), plain = el('div', { className: 'tp-clean', ariaHidden: 'true' });
+      const place = (node, x, w) => { node.style.left = `${x}%`; node.style.width = `${w}%`; return node; };
+      segs.forEach((sg, j) => {
+        if (j) {
+          // ☆ halfway between the last word before the space and the first word after it
+          const [xa] = pos(i - 1), [xb, wb] = pos(i);
+          const mid = (xa + xb + wb) / 2;
+          read.append(place(el('span', { className: 'tp-star', textContent: '☆' }), mid - 3, 6));
+        }
+        for (const w of sg) {
+          const [t, f = 0, stop] = Array.isArray(w) ? w : [w];
+          const k = i++;
+          const [x, wd] = pos(k);
+          spans[k] = place(readWord(t, f, stop, k), x, wd);
+          read.append(spans[k]);
+          plain.append(place(el('span', { className: 'tp-w', textContent: clean(t) }), x, wd));
+        }
+      });
+      // the margin, as printed on the page (verse number, and the chapter at its verse א)
+      const m = layout.margin?.[li];
+      if (m?.[0]) read.append(el('span', { className: 'tp-v', textContent: m[0] }));
+      if (m?.[1]) read.append(el('span', { className: 'tp-ch', textContent: m[1] }));
+      for (const [nl, x, w, t] of layout.notes ?? []) {
+        if (nl !== li) continue;
+        const text = /[❧☙]/.test(t) ? `❧ ${t.replace(/[❧☙]/g, '').trim()} ☙` : t;
+        read.append(place(el('span', { className: 'tp-note', textContent: text }), x, w));
+      }
+      return el('div', { className: 'tp-line' }, read, plain);
+    });
+    if (i !== flat.length) console.warn('torah: words and places differ');
+    scroll.replaceChildren(el('div', { className: 'tp-page' }, lines));
+    fitPage();
+  }
+  // The size: the page as wide as the screen allows (two pages side by side for "קריאה ונקי"), and the letters as
+  // large as the words' places on the page allow.
+  function fitPage() {
+    const both = st.view === 'both';
+    const room = scroll.clientWidth - 30;
+    const P = Math.min(both ? (room - 24) / 2 : room, 560 * st.size / 1.35);
+    scroll.style.setProperty('--P', `${P.toFixed(1)}px`);
+    const measure = cls => {
+      const ratios = [...scroll.querySelectorAll(cls)].filter(n => n.offsetParent).slice(0, 160).map(n => {
+        const w = n.style.width;
+        n.style.fontSize = '20px'; n.style.width = 'auto';
+        const r = n.getBoundingClientRect().width; n.style.width = w; n.style.fontSize = '';
+        return r ? (parseFloat(w) / 100 * P) / r : 0;
+      }).filter(Boolean).sort((a, b) => a - b);
+      return ratios.length ? 20 * ratios[Math.floor(ratios.length * 0.35)] : 16;
+    };
+    scroll.style.setProperty('--fr', `${measure('.tp-read .tr-w').toFixed(2)}px`);
+    scroll.style.setProperty('--fc', `${measure('.tp-clean .tp-w').toFixed(2)}px`);
+  }
+  function draw() {
+    scroll.classList.toggle('tr-page', !!layout && !part?.haftara);
     scroll.classList.toggle('tr-both', st.view === 'both' && !part?.haftara);
     scroll.classList.toggle('tr-only-read', st.view === 'read' || !!part?.haftara);
     scroll.classList.toggle('tr-only-clean', st.view === 'clean' && !part?.haftara);
+    if (layout && !part?.haftara) { drawPage(); return; }
+    drawFlow();
+  }
+  function drawFlow() {
+    spans = [];
+    let i = 0;
+    scroll.classList.toggle('tr-flow', !!part?.haftara);
     scroll.replaceChildren(...words.map(([v, split, segs, short]) => {
       const read = el('div', { className: 'tr-read' }), plain = el('div', { className: 'tr-clean', ariaHidden: 'true' });
       segs.forEach((sg, j) => {
@@ -233,6 +316,7 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
   // A line of the scroll stays one row, as in the printed tikkun: when the longest line does not fit, the text is made
   // smaller (never larger than the size chosen with א+ / א-).
   function fit() {
+    if (layout && !part?.haftara) { fitPage(); return; }
     scroll.style.fontSize = `${st.size}rem`;
     scroll.style.removeProperty('--rw'); scroll.style.removeProperty('--cw');
     if (part?.haftara) return;
