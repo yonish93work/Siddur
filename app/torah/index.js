@@ -51,21 +51,24 @@ const CSS = `
 .tr-player audio { width: 100%; height: 40px; }
 .tr-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; font: 500 .8rem var(--sans); color: var(--muted, #6b5f49); }
 @font-face { font-family: "Keter YG"; src: url(fonts/torah/KeterYG-Medium.ttf) format("truetype"); font-display: swap; }
-@font-face { font-family: "Stam Sefarad"; src: url(fonts/torah/StamSefaradCLM.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: "Stam Ashkenaz"; src: url(fonts/torah/StamAshkenazCLM.ttf) format("truetype"); font-display: swap; }
 .tr-scroll { background: #fffdf6; color: #17130c; border-radius: 16px; padding-block: 18px; padding-inline: 30px 14px; box-shadow: inset 0 0 0 1px #ecdfc0; overflow: hidden; }
-.tr-line { display: grid; grid-template-columns: 1fr; column-gap: 1.6em; position: relative; line-height: 2.1; }
-.tr-both .tr-line { grid-template-columns: 1fr 1fr; }
+/* Each column is as wide as its longest line (set by fit()), like a column of the scroll, and the columns are centred. */
+.tr-line { display: grid; grid-template-columns: var(--rw, 1fr); justify-content: center; column-gap: 2em; position: relative; line-height: 2.15; }
+.tr-both .tr-line { grid-template-columns: var(--rw, 1fr) var(--cw, 1fr); }
+.tr-only-clean .tr-line { grid-template-columns: var(--cw, 1fr); }
 .tr-read, .tr-clean { display: flex; align-items: baseline; min-width: 0; }
-.tr-read { font-family: "Keter YG", "Taamey Frank CLM", "SBL Hebrew", serif; }
-.tr-clean { font-family: "Stam Sefarad", "Keter YG", serif; font-size: 1.04em; color: #1a1510; }
+/* the reading in Keter YG, a little thickened like the printed tikkun (the bold Keter has no te'amim) */
+.tr-read { font-family: "Keter YG", "Taamey Frank CLM", "SBL Hebrew", serif; -webkit-text-stroke: .022em currentColor; }
+.tr-clean { font-family: "Stam Ashkenaz", "Keter YG", serif; font-size: 1.02em; color: #14110c; }
 .tr-only-read .tr-clean, .tr-only-clean .tr-read { display: none; }
 .tr-part { flex: 1; text-align: justify; text-align-last: justify; white-space: nowrap; }
 .tr-measure .tr-part { flex: none; }
 .tr-line.short .tr-part { text-align-last: auto; }
 .tr-star { flex: none; padding: 0 .5em; color: #8a7a5c; font-size: .7em; align-self: center; }
 .tr-clean .tr-star { visibility: hidden; }
-.tr-v { position: absolute; inset-inline-start: -24px; width: 20px; text-align: center; font: 600 .6rem var(--sans); color: #a08a5c; top: .8em; white-space: nowrap; }
-.tr-both .tr-line::after { content: ""; position: absolute; top: 0; bottom: 0; inset-inline-start: 50%; border-inline-start: 1px solid #efe3c6; }
+.tr-v { position: absolute; inset-inline-start: -26px; width: 20px; text-align: center; font: 600 .6rem var(--sans); color: #a08a5c; top: .8em; white-space: nowrap; }
+
 .tr-flow .tr-line { display: block; margin-bottom: .2em; }
 .tr-flow .tr-line::after, .tr-flow .tr-clean { display: none; }
 .tr-flow .tr-read, .tr-flow .tr-part { display: inline; white-space: normal; }
@@ -231,16 +234,20 @@ export async function renderTorah(container, { il = true, division = 'baladi' } 
   // smaller (never larger than the size chosen with א+ / א-).
   function fit() {
     scroll.style.fontSize = `${st.size}rem`;
+    scroll.style.removeProperty('--rw'); scroll.style.removeProperty('--cw');
     if (part?.haftara) return;
     scroll.classList.add('tr-measure');
-    let k = 1;
-    for (const cell of scroll.querySelectorAll('.tr-read, .tr-clean')) {
-      if (!cell.offsetWidth) continue;
-      const need = [...cell.children].reduce((a, c) => a + c.getBoundingClientRect().width, 0);
-      if (need > cell.clientWidth) k = Math.min(k, cell.clientWidth / need);
-    }
+    const widest = sel => Math.max(0, ...[...scroll.querySelectorAll(sel)].filter(c => c.offsetParent).map(c => [...c.children].reduce((a, x) => a + x.getBoundingClientRect().width, 0)));
+    const rw = widest('.tr-read'), cw = widest('.tr-clean');
     scroll.classList.remove('tr-measure');
-    if (k < 1) scroll.style.fontSize = `${(st.size * k * 0.98).toFixed(3)}rem`;
+    const gap = parseFloat(getComputedStyle(scroll).fontSize) * 2;
+    const both = st.view === 'both';
+    const need = (st.view !== 'clean' ? rw : 0) + (st.view !== 'read' ? cw : 0) + (both ? gap : 0);
+    const room = scroll.clientWidth - 44; // the padding, and room for the verse numbers
+    const k = need > room ? room / need : 1;
+    if (k < 1) scroll.style.fontSize = `${(st.size * k).toFixed(3)}rem`;
+    scroll.style.setProperty('--rw', `${Math.ceil(rw * k) + 2}px`);
+    scroll.style.setProperty('--cw', `${Math.ceil(cw * k) + 2}px`);
   }
   new ResizeObserver(() => requestAnimationFrame(fit)).observe(scroll);
   document.fonts?.ready.then(() => fit());

@@ -724,7 +724,8 @@ function go(name, keepScroll = false) {
 }
 // The "קריאת התורה" tab opens the website "מן חקנא" inside the app, for now (the owner's choice, 2026-12-14). Our own
 // Torah screen (app/torah) is kept and its data is being copied; to bring it back, remove the first condition.
-const TORAH_FROM_SITE = true;
+// (?ourtorah in the address shows our own screen, to check it)
+const TORAH_FROM_SITE = !new URLSearchParams(location.search).has('ourtorah');
 $('nav').onclick = e => {
   const t = e.target.closest('button')?.dataset.go;
   if (t === 'torah' && TORAH_FROM_SITE) { openMinhagane('/tikun2'); return; }
