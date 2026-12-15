@@ -30,8 +30,9 @@ cpSync(at('source', 'siddur.pdf'), join(DIST, 'siddur.pdf'));
 cpSync(at('app', 'torah', 'fonts'), join(DIST, 'fonts', 'torah'), { recursive: true });
 // The Torah-reading data (app/torah), copied from data/torah.
 if (existsSync(at('data', 'torah'))) cpSync(at('data', 'torah'), join(DIST, 'torah'), { recursive: true });
-// סידור רינת ישראל (app/rinat): the siddur and its contents.
-if (existsSync(at('source', 'rinat-israel.pdf'))) { cpSync(at('source', 'rinat-israel.pdf'), join(DIST, 'rinat-israel.pdf')); cpSync(at('data', 'rinat'), join(DIST, 'rinat'), { recursive: true }); }
+// סידור רינת ישראל (app/rinat): the siddur and its contents. Set aside for now (see the import in app/main.js).
+const RINAT = false;
+if (RINAT && existsSync(at('source', 'rinat-israel.pdf'))) { cpSync(at('source', 'rinat-israel.pdf'), join(DIST, 'rinat-israel.pdf')); cpSync(at('data', 'rinat'), join(DIST, 'rinat'), { recursive: true }); }
 // The library of "מן חקנא" (app/library), copied from data/library.
 if (existsSync(at('data', 'library'))) cpSync(at('data', 'library'), join(DIST, 'library'), { recursive: true });
 // The Tichlal (app/tichlal): its contents, page frames and the boxes of the day; its pages are those of the library.
