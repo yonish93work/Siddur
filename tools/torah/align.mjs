@@ -91,7 +91,7 @@ function pieces(rbytes, full, off, rows) {
 const TEAMIM = { ae: [1.39, 2.43], bc: [1.49, -9.6], c3: [.45, -9.51], bd: [.7, -9.41], be: [1.2, -9.47], c0: [1.02, -9.5], b2: [1.26, 2.51], b9: [.88, -9.58], ba: [1.75, -9.66], c2: [1.85, -9.72], bf: [1.08, -9.61] };
 function teamimOf(bytes) {
   const doc = mupdf.Document.openDocument(bytes, 'application/pdf'), pg = doc.loadPage(0), [x0, , x1] = pg.getBounds(), list = [];
-  pg.toStructuredText('preserve-whitespace').walk({ onChar(c, o) { const t = TEAMIM[c.codePointAt(0).toString(16)]; if (t) list.push([o[0] + t[0], o[1] + t[1]]); } });
+  pg.toStructuredText('preserve-whitespace').walk({ onChar(c, o) { const t = TEAMIM[c.codePointAt(0).toString(16)]; if (t) list.push([o[0] + t[0], o[1] + t[1], c.codePointAt(0).toString(16)]); } });
   pg.destroy(); doc.destroy();
   return { list, w: x1 - x0 };
 }
@@ -105,7 +105,29 @@ function printed(red, full, [Wr, Hr]) {
   return out;
 }
 
-let pages = 0, moved = 0, dropped = 0;
+// Readings where the site has no red, or only part of it, though the stops are marked in its text: the owner asked for
+// it there too (2026-12-15). Each word that is a stop gets the red on its own te'am, at the size the site uses.
+const FILL = ['510', '511', '720', '721'];
+// te'am: its letter code in the page's font, and the width and height of the red, in points
+const RED = { '\u0591': ['ae', 3.08, 3.06], '\u0592': ['bc', 3.33, 2.81], '\u0593': ['c3', 3.5, 4.7], '\u0594': ['bd', 1.96, 2.99], '\u0595': ['be', 2.83, 3.07], '\u0597': ['c0', 2.44, 2.6], '\u059B': ['b2', 2.68, 3.02], '\u059C': ['b9', 2.26, 3.1], '\u059E': ['ba', 3.52, 3.18], '\u05A0': ['c2', 4, 3.53], '\u05A1': ['bf', 2.56, 2.95] };
+function fill(id, file, j, red, full) {
+  if (!FILL.includes(id)) return red;
+  const { list, w } = teamimOf(full), [Wr, Hr] = j.size, off = w - Wr, out = red.slice(), none = [];
+  const words = j.lines.flatMap(l => l[2].flat()).map(x => (Array.isArray(x) ? x : [x, 0]));
+  words.forEach(([t, f, te], i) => {
+    if (!(f & 1)) return;
+    const [x, y, bw, bh] = j.box.slice(i * 4, i * 4 + 4), x0 = off + x / 100 * Wr - 1.5, x1 = off + (x + bw) / 100 * Wr + 1.5, y0 = y / 100 * Hr, y1 = (y + bh) / 100 * Hr;
+    const [code, rw, rh] = RED[te] ?? [];
+    const g = list.find(q => q[2] === code && q[0] > x0 && q[0] < x1 && q[1] > y0 - 2 && q[1] < y1 + 2);
+    if (!g) { none.push(t); return; }
+    for (let k = 0; k < red.length; k += 4) if (Math.hypot(off + (red[k] + red[k + 2] / 2) / 100 * Wr - g[0], (red[k + 1] + red[k + 3] / 2) / 100 * Hr - g[1]) < 2) return;
+    out.push(...[(g[0] - rw / 2 - off) / Wr, (g[1] - rh / 2) / Hr, rw / Wr, rh / Hr].map(v => Math.round(v * 100000) / 1000));
+  });
+  if (none.length) odd.push(`${id}/${file}: no te'am found for ${none.length} stops: ${none.slice(0, 6).join(' ')}`);
+  return out;
+}
+
+let pages = 0, moved = 0, dropped = 0, added = 0;
 const odd = [];
 for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length || only.includes(n)))) {
   for (const f of readdirSync(join(DATA, id)).filter(f => f.endsWith('.pdf'))) {
@@ -150,8 +172,8 @@ for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length 
       const r3 = v => Math.round(v * 1000) / 1000;
       const put = (arr, part) => { const out = arr.slice(); for (let i = 0; i < arr.length; i += 4) { const p = part(i); out[i] = r3(arr[i] + p.dx / Wr * 100); out[i + 1] = r3(arr[i + 1] + p.dy / Hr * 100); } return out; };
       const next = { ...j, site, shift: parts.map(p => [p.to + 1, p.dx, p.dy]) };
-      if (site.red) next.red = printed(put(site.red, i => of(lineAt((site.red[i + 1] + site.red[i + 3] / 2) / 100 * Hr))), full, j.size);
       next.box = put(site.box, i => of(nearest(mid[i / 4])));
+      if (site.red) next.red = fill(id, file, next, printed(put(site.red, i => of(lineAt((site.red[i + 1] + site.red[i + 3] / 2) / 100 * Hr))), full, j.size), full);
       if (site.pos) next.pos = site.pos.map((v, i) => (i % 2 || !mid[i >> 1] ? v : Math.round((v + of(nearest(mid[i >> 1])).dx / Wr * 100) * 100) / 100));
       const text = JSON.stringify(next);
       if (text !== JSON.stringify(j)) { writeFileSync(jf, text); moved++; console.log(`${id}/${file}: ${parts.length} pieces: ${parts.map(p => `to line ${p.to + 1}: ${p.dx}, ${p.dy} (${(p.share * 100).toFixed(0)}%)`).join('; ')}`); }
@@ -177,11 +199,13 @@ for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length 
 // the marks that stand on no te'am
 for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length || only.includes(n)))) for (const file of readdirSync(join(DATA, id)).filter(f => f.endsWith('.pdf')).map(f => f.slice(0, -4))) {
   const jf = join(DATA, id, file + '.json'), j = JSON.parse(readFileSync(jf, 'utf8'));
-  if (!j.red?.length || !j.size) continue;
-  const red = printed(j.red, readFileSync(join(DATA, id, file + '.pdf')), j.size), gone = (j.red.length - red.length) / 4;
-  if (!gone) continue;
+  if (!j.size || (!j.red?.length && !FILL.includes(id))) continue;
+  const full = readFileSync(join(DATA, id, file + '.pdf')), kept = printed(j.red ?? [], full, j.size), gone = ((j.red?.length ?? 0) - kept.length) / 4;
+  const red = fill(id, file, j, kept, full), more = (red.length - kept.length) / 4;
+  if (more) { added += more; console.log(`${id}/${file}: ${more} red te'amim added`); }
+  if (!gone && !more) continue;
   j.red = red; writeFileSync(jf, JSON.stringify(j)); dropped += gone;
-  console.log(`${id}/${file}: ${gone} red mark${gone > 1 ? 's' : ''} with no te'am printed there, left out`);
+  if (gone) console.log(`${id}/${file}: ${gone} red mark${gone > 1 ? 's' : ''} with no te'am printed there, left out`);
 }
-console.log(`${pages} pages, ${moved} moved, ${dropped} marks left out.`);
+console.log(`${pages} pages, ${moved} moved, ${dropped} marks left out, ${added} added.`);
 if (odd.length) console.log(`For a person to look at:\n  ${odd.join('\n  ')}`);

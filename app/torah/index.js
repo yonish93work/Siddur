@@ -155,7 +155,7 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
   const speed = el('select', { ariaLabel: 'מהירות' }, [0.75, 1, 1.25, 1.5].map(v => el('option', { value: v, textContent: `×${v}` })));
   speed.value = st.speed;
   speed.onchange = () => { st.speed = +speed.value; audio.playbackRate = st.speed; save(); };
-  const loop = el('button', { type: 'button', className: 'tr-small', textContent: '↻ חזרה', ariaPressed: 'false', onclick: () => { audio.loop = !audio.loop; loop.ariaPressed = String(audio.loop); } });
+  const loop = el('button', { type: 'button', className: 'tr-small', textContent: '↻ חזרה', ariaPressed: 'false', onclick: () => { loop.ariaPressed = String(loop.ariaPressed !== 'true'); setLoop(); } });
   const follow = el('button', { type: 'button', className: 'tr-small', textContent: 'גלילה', ariaPressed: 'true', title: 'הטקסט נגלל עם הקריאה', onclick: () => { follow.ariaPressed = String(follow.ariaPressed !== 'true'); } });
   const credit = el('p', { className: 'tr-credit' });
   const chazanLine = el('span', { className: 'tr-chazan' });
@@ -179,6 +179,7 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     el('button', { type: 'button', className: 'btn', style: 'align-self:center', textContent: 'לתהלים, הלכה יומית ועוד – באתר מן חקנא', onclick: () => openMinhagane('/') }));
 
   let info = null, part = null, words = [], times = null, spans = [], parts = [], layout = null, drawing = 0, loading = false;
+  let cuts = null, clips = [], clip = 0; // the pieces of recordings that read this aliyah (see setAudio)
   const shamiHere = () => st.division === 'shami' && info.shami?.length > 0;
   async function loadPortion() {
     const id = st.id, got = await json(`torah/${id}/info.json`);
@@ -209,19 +210,39 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     if (!here.some(c => c.code === st.chazan)) st.chazan = (here.find(c => part.timed.includes(c.code)) ?? here[0])?.code ?? '';
     chazanSel.value = st.chazan;
     times = data.words;
+    cuts = data.clips ?? null;
     setAudio();
     draw();
   }
   function setAudio() {
     const c = info.chazan.find(x => x.code === st.chazan);
-    const folder = part.shami ? info.audio.replace('/data/seferTora/', '/data/seferTora-shami/') : info.audio;
-    audio.src = `${SITE}${folder.split('/').map(encodeURIComponent).join('/')}${st.n}${st.chazan}.mp3`;
-    audio.playbackRate = st.speed;
-    const timed = !!times?.[st.chazan];
-    timedNote.textContent = timed ? 'המילה הנקראת מודגשת' : 'להקלטה הזו אין הדגשת מילים';
+    // Usually one recording reads the aliyah. Where the recordings are divided otherwise than the text (וזאת הברכה), the
+    // aliyah is played from pieces: [file, first word, last word, from, to] (tenths of a second; to = -1: to its end).
+    clips = cuts?.[st.chazan] ?? [[part.file, 0, Infinity, 0, -1]];
+    setClip(0);
     credit.textContent = part.credit || '';
     credit.hidden = !part.credit;
     chazanLine.textContent = c?.short || c?.credit || '';
+  }
+  function setClip(k, at = clips[k][3] / 10) {
+    clip = k;
+    const [file, a, b] = clips[k], shami = file.startsWith('s');
+    const folder = shami ? info.audio.replace('/data/seferTora/', '/data/seferTora-shami/') : info.audio;
+    audio.src = `${SITE}${folder.split('/').map(encodeURIComponent).join('/')}${file.replace(/^s/, '')}${st.chazan}.mp3`;
+    audio.playbackRate = st.speed;
+    if (at > 0) audio.addEventListener('loadedmetadata', () => { audio.currentTime = at; }, { once: true });
+    setLoop();
+    timedNote.textContent = times?.[st.chazan]?.slice(a * 2, b * 2 + 2).some(t => t >= 0) ? 'המילה הנקראת מודגשת' : 'להקלטה הזו אין הדגשת מילים';
+  }
+  // a whole recording repeats by itself; pieces are repeated by nextClip
+  const pieces = () => clips.length > 1 || clips[0]?.[3] > 0 || clips[0]?.[4] >= 0;
+  function setLoop() { audio.loop = loop.ariaPressed === 'true' && !pieces(); }
+  function nextClip() {
+    const more = clip + 1 < clips.length, again = loop.ariaPressed === 'true';
+    if (!pieces()) return;
+    if (!more && !again) audio.pause();
+    setClip(more ? clip + 1 : 0);
+    if (more || again) audio.play().catch(() => {});
   }
   chazanSel.onchange = () => { st.chazan = chazanSel.value; save(); const playing = !audio.paused; setAudio(); if (playing) audio.play().catch(() => {}); };
   pick.onchange = () => { st.id = +pick.value; st.n = '1'; save(); loadPortion(); };
@@ -420,17 +441,21 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
   function seek(k) {
     const tm = times?.[st.chazan];
     if (!tm || tm[k * 2] < 0) return;
-    audio.currentTime = tm[k * 2] / 10;
+    const c = clips.findIndex(c => k >= c[1] && k <= c[2]);
+    if (c >= 0 && c !== clip) setClip(c, tm[k * 2] / 10);
+    else audio.currentTime = tm[k * 2] / 10;
     audio.play().catch(() => {});
   }
   // light up the word being read
   let lit = -1;
   function tick() {
-    const tm = times?.[st.chazan];
+    const tm = times?.[st.chazan], t = audio.currentTime * 10, [, a, b, , to] = clips[clip] ?? [];
+    if (to >= 0 && t >= to) { nextClip(); return; }
     if (!tm) return;
-    const t = audio.currentTime * 10;
     let k = -1;
-    for (let j = 0; j < tm.length / 2; j++) { if (tm[j * 2] >= 0 && tm[j * 2] <= t) k = j; else if (tm[j * 2] > t) break; }
+    for (let j = a; j < tm.length / 2 && j <= b; j++) { if (tm[j * 2] >= 0 && tm[j * 2] <= t) k = j; else if (tm[j * 2] > t) break; }
+    // a stretch whose times are not known: no word is lit, rather than a wrong one
+    if (k >= 0 && k < b && tm[k * 2 + 2] < 0 && t > tm[k * 2 + 1] + 10) k = -1;
     if (k === lit) return;
     spans[lit]?.classList.remove('now');
     lit = k;
@@ -440,7 +465,8 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     if (follow.ariaPressed === 'true') { const r = s.getBoundingClientRect(); if (r.top < 140 || r.bottom > innerHeight - 140) s.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
   audio.addEventListener('timeupdate', tick);
-  audio.addEventListener('seeked', tick);
+  audio.addEventListener('seeked', () => { const from = clips[clip]?.[3] / 10; if (audio.currentTime < from - .3) audio.currentTime = from; else tick(); });
+  audio.addEventListener('ended', nextClip);
   let raf = 0;
   audio.addEventListener('play', () => { const loopT = () => { tick(); raf = requestAnimationFrame(loopT); }; cancelAnimationFrame(raf); raf = requestAnimationFrame(loopT); });
   audio.addEventListener('pause', () => cancelAnimationFrame(raf));
