@@ -28,17 +28,20 @@ const CSS = `
 .lb-cats .lb-site span { text-align: center; color: var(--ink, #2a2116); font-weight: 700; }
 .lb-cats .lb-site b { font: 700 1.6rem var(--sans); color: #b8862c; line-height: 1; }
 .lb-cats small { display: block; font: 500 .75rem var(--sans); color: var(--muted, #6b5f49); margin-top: 3px; }
-/* the part and the chazan, each on a full row so the whole name shows; the previous and next buttons under them */
-.lb-bar { display: grid; grid-template-columns: 1fr; gap: 10px; }
-@media (min-width: 640px) { .lb-bar { grid-template-columns: 1fr 1fr; } .lb-bar .lb-nav { grid-column: 1 / -1; } }
-.lb-bar label { display: flex; flex-direction: column; gap: 3px; font: 600 .8rem var(--sans); color: var(--muted, #6b5f49); }
-.lb-bar select { width: 100%; font: 600 1.05rem var(--sans); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; }
-.lb-bar .lb-nav button { flex: 1; padding: 9px 12px; font-size: .95rem; }
+/* one card, compact: the part with previous/next beside it, the chazan under it (on a wide screen all on one row) */
+.lb-head { font: 700 1.2rem var(--serif); margin: 0 0 8px; }
+.lb-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "part nav" "chazan chazan"; gap: 8px; align-items: end; }
+@media (min-width: 640px) { .lb-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; grid-template-areas: "part chazan nav"; } }
+.lb-bar .lb-part { grid-area: part; } .lb-bar .lb-chazan { grid-area: chazan; } .lb-bar .lb-nav { grid-area: nav; }
+.lb-bar label { display: flex; flex-direction: column; gap: 2px; margin: 0; font: 600 .72rem var(--sans); color: var(--muted, #6b5f49); }
+.lb-bar select { width: 100%; max-width: none; height: 38px; font: 600 .95rem var(--sans); padding: 0 10px; border-radius: 10px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; }
+.lb-bar .lb-nav button { height: 38px; padding: 0 12px; border-radius: 10px; font: 600 .85rem var(--sans); }
 .lb-nav { display: flex; gap: 6px; }
 .lb-nav button { border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; border-radius: 99px; padding: 6px 12px; font: 600 .85rem var(--sans); }
 .lb-player { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
 .lb-player audio { width: 100%; height: 40px; }
-.lb-row { display: flex; justify-content: space-between; gap: 8px; font: 500 .8rem var(--sans); color: var(--muted, #6b5f49); }
+.lb-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 500 .8rem var(--sans); color: var(--muted, #6b5f49); }
+.lb-row select { height: 28px; padding: 0 6px; border-radius: 8px; font: 600 .8rem var(--sans); border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; }
 .lb-pages { background: #fff; border-radius: 16px; padding: 6px; box-shadow: inset 0 0 0 1px #ecdfc0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lb-pages canvas { display: block; max-width: 100%; }
 .lb-note { font: 400 .78rem var(--sans); color: var(--muted, #6b5f49); text-align: center; margin: 8px 0 0; }
@@ -99,9 +102,9 @@ export async function renderLibrary(container, { back, torah } = {}) {
     body.replaceChildren(
       el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ כל הספרייה', onclick: home })),
       el('section', { className: 'card' },
-        el('h2', { textContent: cat.name, style: 'margin:0 0 8px' }),
-        el('div', { className: 'lb-bar' }, el('label', {}, cat.id === 'tehilim' ? 'פרק' : 'חלק', pick), el('label', {}, 'חזן', chazanSel),
-          el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: 'הקודם', onclick: () => go(k - 1) }), el('button', { type: 'button', textContent: 'הבא', onclick: () => go(k + 1) })))),
+        el('h2', { className: 'lb-head', textContent: cat.name }),
+        el('div', { className: 'lb-bar' }, el('label', { className: 'lb-part' }, cat.id === 'tehilim' ? 'פרק' : 'חלק', pick), el('label', { className: 'lb-chazan' }, 'חזן', chazanSel),
+          el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ הקודם', ariaLabel: 'הקודם', onclick: () => go(k - 1) }), el('button', { type: 'button', textContent: 'הבא ←', ariaLabel: 'הבא', onclick: () => go(k + 1) })))),
       el('section', { className: 'card lb-player' }, audio, el('div', { className: 'lb-row' }, who, speed)),
       pages, credit);
     pick.onchange = () => go(+pick.value);
