@@ -4,6 +4,11 @@
 // its right part. On most pages that is so; on some the reading sits a few points off, so the marks stood beside the
 // letters and a small te'am stayed black. Here the reading page of the site is laid on the full page, the place where
 // its ink meets the full page's ink is found (to a quarter of a point), and the marks are moved there.
+// Some pages (holiday readings above all) were put together from pieces of other pages, and each piece sits at its own
+// place. There the place is found line by line. Such a file keeps the site's own marks too ("site"), and "shift" lists
+// its pieces: [to line, x, y].
+// Last, a red mark with no te'am printed at its spot is left out: the first word after the star of a new reading is
+// printed without te'amim, and the mark the site has for it fell on a vowel of the line above, or on nothing.
 // Run after each import:   node tools/torah/align.mjs          or for some readings:   node tools/torah/align.mjs 109 503
 // The reading pages are kept in tools/torah/cache-rpdf (not in git).
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -55,7 +60,52 @@ function meet(R, P, s, x, y) {
   return m;
 }
 
-let pages = 0, moved = 0;
+// The pieces of a page: the place of each line of the reading page on the full page, neighbouring lines at the same
+// place taken together. rows: the middle of each line, in points. Returns [{ to (line), dx, dy, share }], or null.
+function pieces(rbytes, full, off, rows) {
+  const at = s => ({ R: darkOf(ink(rbytes, s)), P: ink(full, s) });
+  const two = at(2), four = at(4);
+  // the line each pixel belongs to: the border is a little above the middle between two lines, where the marks under
+  // the upper line end and those over the lower one begin
+  const border = rows.slice(1).map((y, i) => rows[i] + (y - rows[i]) * .42);
+  const lineAt = y => { let i = 0; while (i < border.length && y >= border[i]) i++; return i; };
+  const split = (R, s) => { const out = rows.map(() => []); for (const k of R.dark) out[lineAt(Math.floor(k / R.W) / s)].push(k); return out; };
+  const d2 = split(two.R, 2), d4 = split(four.R, 4);
+  const place = (dark, W, P, s, cx, cy, rx, ry, step) => {
+    let best = [cx, cy, -1];
+    for (let x = cx - rx; x <= cx + rx; x += step) for (let y = cy - ry; y <= cy + ry; y += step) { const m = meet({ dark, W }, P, s, off + x, y); if (m > best[2]) best = [x, y, m]; }
+    return best;
+  };
+  const lines = rows.map((_, i) => place(d2[i], two.R.W, two.P, 2, 0, 0, 14, 8, .5));
+  const runs = [];
+  lines.forEach(([x, y], i) => { const r = runs.at(-1); if (r && Math.abs(r.x - x) <= .5 && Math.abs(r.y - y) <= .75) r.to = i; else runs.push({ from: i, to: i, x, y }); });
+  return runs.map(r => {
+    const dark = d4.slice(r.from, r.to + 1).flat();
+    const [dx, dy, m] = place(dark, four.R.W, four.P, 4, r.x, r.y, 1, 1, .25);
+    return { to: r.to, dx, dy, share: m / dark.length };
+  });
+}
+
+// The te'amim that make a pause, as the page's own font has them: the letter code of each, and the middle of its ink
+// from the letter's origin, in points (measured over all the readings).
+const TEAMIM = { ae: [1.39, 2.43], bc: [1.49, -9.6], c3: [.45, -9.51], bd: [.7, -9.41], be: [1.2, -9.47], c0: [1.02, -9.5], b2: [1.26, 2.51], b9: [.88, -9.58], ba: [1.75, -9.66], c2: [1.85, -9.72], bf: [1.08, -9.61] };
+function teamimOf(bytes) {
+  const doc = mupdf.Document.openDocument(bytes, 'application/pdf'), pg = doc.loadPage(0), [x0, , x1] = pg.getBounds(), list = [];
+  pg.toStructuredText('preserve-whitespace').walk({ onChar(c, o) { const t = TEAMIM[c.codePointAt(0).toString(16)]; if (t) list.push([o[0] + t[0], o[1] + t[1]]); } });
+  pg.destroy(); doc.destroy();
+  return { list, w: x1 - x0 };
+}
+// the marks of a file that have a te'am printed at their spot
+function printed(red, full, [Wr, Hr]) {
+  const { list, w } = teamimOf(full), off = w - Wr, out = [];
+  for (let i = 0; i < red.length; i += 4) {
+    const x = off + (red[i] + red[i + 2] / 2) / 100 * Wr, y = (red[i + 1] + red[i + 3] / 2) / 100 * Hr;
+    if (list.some(t => Math.hypot(t[0] - x, t[1] - y) < 4)) out.push(...red.slice(i, i + 4));
+  }
+  return out;
+}
+
+let pages = 0, moved = 0, dropped = 0;
 const odd = [];
 for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length || only.includes(n)))) {
   for (const f of readdirSync(join(DATA, id)).filter(f => f.endsWith('.pdf'))) {
@@ -78,7 +128,35 @@ for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length 
     const share = fine[2] / R.dark.length;
     const at0 = meet(R, P, 4, off, 0) / R.dark.length;
     const dx = fine[0] - off, dy = fine[1];
-    if (share < 0.8) { odd.push(`${id}/${file}: the reading page does not match the full page (${(share * 100).toFixed(0)}% of its ink)`); continue; }
+    if (share < 0.97) {
+      // not one whole page: piece by piece, from the marks as the site has them
+      const site = j.site ?? { red: j.red, box: j.box, pos: j.pos };
+      if (!j.site && j.shift) { // moved as a whole before: back to the site's place first
+        const bx = j.shift[0] / j.size[0] * 100, by = j.shift[1] / j.size[1] * 100;
+        const back = arr => arr?.map((v, i) => Math.round((i % 4 === 0 ? v - bx : i % 4 === 1 ? v - by : v) * 1000) / 1000);
+        site.red = back(j.red); site.box = back(j.box); site.pos = j.pos?.map((v, i) => (i % 2 ? v : Math.round((v - bx) * 100) / 100));
+      }
+      const [Wr, Hr] = j.size, mid = [];
+      for (let i = 0; i < site.box.length; i += 4) mid.push((site.box[i + 1] + site.box[i + 3] / 2) / 100 * Hr);
+      const rows = [];
+      for (const y of [...mid].sort((a, b) => a - b)) if (!rows.length || y - rows.at(-1) > 4) rows.push(y);
+      const parts = pieces(rbytes, full, off, rows);
+      const weak = parts.filter(p => p.share < 0.9);
+      if (weak.length) odd.push(`${id}/${file}: ${weak.map(p => `up to line ${p.to + 1} only ${(p.share * 100).toFixed(0)}%`).join(', ')}`);
+      const of = line => parts.find(p => line <= p.to);
+      const nearest = y => rows.reduce((b, r, i) => (Math.abs(r - y) < Math.abs(rows[b] - y) ? i : b), 0);
+      const border = rows.slice(1).map((y, i) => rows[i] + (y - rows[i]) * .42);
+      const lineAt = y => { let i = 0; while (i < border.length && y >= border[i]) i++; return i; };
+      const r3 = v => Math.round(v * 1000) / 1000;
+      const put = (arr, part) => { const out = arr.slice(); for (let i = 0; i < arr.length; i += 4) { const p = part(i); out[i] = r3(arr[i] + p.dx / Wr * 100); out[i + 1] = r3(arr[i + 1] + p.dy / Hr * 100); } return out; };
+      const next = { ...j, site, shift: parts.map(p => [p.to + 1, p.dx, p.dy]) };
+      if (site.red) next.red = printed(put(site.red, i => of(lineAt((site.red[i + 1] + site.red[i + 3] / 2) / 100 * Hr))), full, j.size);
+      next.box = put(site.box, i => of(nearest(mid[i / 4])));
+      if (site.pos) next.pos = site.pos.map((v, i) => (i % 2 || !mid[i >> 1] ? v : Math.round((v + of(nearest(mid[i >> 1])).dx / Wr * 100) * 100) / 100));
+      const text = JSON.stringify(next);
+      if (text !== JSON.stringify(j)) { writeFileSync(jf, text); moved++; console.log(`${id}/${file}: ${parts.length} pieces: ${parts.map(p => `to line ${p.to + 1}: ${p.dx}, ${p.dy} (${(p.share * 100).toFixed(0)}%)`).join('; ')}`); }
+      continue;
+    }
     // moved only when that is clearly better than the right part of the page (half a point or more off). The shift
     // found depends on the pages only, so it is kept in the file ("shift"), and a second run moves by the difference.
     const want = Math.hypot(dx, dy) < 0.5 || share - at0 < 0.05 ? [0, 0] : [dx, dy];
@@ -96,5 +174,14 @@ for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length 
     console.log(`${id}/${file}: moved ${dx.toFixed(2)}, ${dy.toFixed(2)} points (the reading's ink on the page: ${(at0 * 100).toFixed(0)}% → ${(share * 100).toFixed(0)}%)`);
   }
 }
-console.log(`${pages} pages, ${moved} moved.`);
+// the marks that stand on no te'am
+for (const id of readdirSync(DATA).filter(n => /^\d+$/.test(n) && (!only.length || only.includes(n)))) for (const file of readdirSync(join(DATA, id)).filter(f => f.endsWith('.pdf')).map(f => f.slice(0, -4))) {
+  const jf = join(DATA, id, file + '.json'), j = JSON.parse(readFileSync(jf, 'utf8'));
+  if (!j.red?.length || !j.size) continue;
+  const red = printed(j.red, readFileSync(join(DATA, id, file + '.pdf')), j.size), gone = (j.red.length - red.length) / 4;
+  if (!gone) continue;
+  j.red = red; writeFileSync(jf, JSON.stringify(j)); dropped += gone;
+  console.log(`${id}/${file}: ${gone} red mark${gone > 1 ? 's' : ''} with no te'am printed there, left out`);
+}
+console.log(`${pages} pages, ${moved} moved, ${dropped} marks left out.`);
 if (odd.length) console.log(`For a person to look at:\n  ${odd.join('\n  ')}`);

@@ -178,10 +178,12 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', textContent: '"מן חקנא" – הבית ליהדות תימן', onclick: e => { e.preventDefault(); openMinhagane('/tikun2'); } })),
     el('button', { type: 'button', className: 'btn', style: 'align-self:center', textContent: 'לתהלים, הלכה יומית ועוד – באתר מן חקנא', onclick: () => openMinhagane('/') }));
 
-  let info = null, part = null, words = [], times = null, spans = [], parts = [], layout = null;
+  let info = null, part = null, words = [], times = null, spans = [], parts = [], layout = null, drawing = 0, loading = false;
   const shamiHere = () => st.division === 'shami' && info.shami?.length > 0;
   async function loadPortion() {
-    info = await json(`torah/${st.id}/info.json`);
+    const id = st.id, got = await json(`torah/${id}/info.json`);
+    if (id !== st.id) return; // another portion was chosen meanwhile
+    info = got;
     divSeg.hidden = !info.shami?.length; // readings with one division only (haftarot, some holidays)
     parts = shamiHere()
       ? [...info.shami.map(p => ({ ...p, name: info.parts.find(b => b.n === p.n)?.name ?? p.n, credit: info.parts.find(b => b.n === p.n)?.credit ?? info.parts[0]?.credit, file: `s${p.n}`, shami: true })),
@@ -194,8 +196,11 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
   async function loadPart() {
     [...chips.children].forEach((b, k) => b.ariaPressed = String(parts[k].n === st.n));
     chips.children[parts.findIndex(p => p.n === st.n)]?.scrollIntoView({ inline: 'center', block: 'nearest' });
-    part = parts.find(p => p.n === st.n);
-    const data = await json(`torah/${st.id}/${part.file}.json`);
+    const mine = part = parts.find(p => p.n === st.n);
+    loading = true; drawing++; // nothing is drawn until the text and the marks of this aliyah are here
+    const data = await json(`torah/${st.id}/${part.file}.json`).catch(e => { if (part === mine) loading = false; throw e; });
+    if (part !== mine) return;
+    loading = false;
     words = data.lines;
     layout = data.pos ? data : null; // the place of each word on the tikkun page, when copied
     // the chazanim who recorded this aliyah; the one chosen before if he did
@@ -304,17 +309,18 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     if (!pdfHere.has(url)) pdfHere.set(url, await fetch(url, { method: 'HEAD' }).then(r => r.ok && /pdf/.test(r.headers.get('content-type') ?? 'pdf')).catch(() => false));
     return pdfHere.get(url) ? url : null;
   }
-  let drawing = 0;
-  async function drawPdf(url) {
-    const my = ++drawing;
+  async function drawPdf(url, my) {
+    // what this page is drawn with: another aliyah may be chosen while it loads, and its marks are not this page's
+    const [words_, layout_] = [words, layout];
     if (!pdfjs) { pdfjs = await import(new URL('vendor/pdf.min.mjs', location.href).href); pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', location.href).href; }
-    if (pdfFor !== url) { pdfDoc = await pdfjs.getDocument({ url, isEvalSupported: false }).promise; pdfFor = url; }
+    if (my !== drawing) return;
+    if (pdfFor !== url) { const doc = await pdfjs.getDocument({ url, isEvalSupported: false }).promise; if (my !== drawing) return; pdfDoc = doc; pdfFor = url; }
     const page = await pdfDoc.getPage(1);
     if (my !== drawing) return;
     // the page size: most of these pages do not start at 0 (their box starts 2 or 3 points in), so the size is
     // end minus start; with the end alone the red te'amim and the word boxes sat 2 or 3 points off the letters
     const Wb = page.view[2] - page.view[0], Hb = page.view[3] - page.view[1];
-    const [Wr, Hr] = layout.size ?? [211, Hb];
+    const [Wr, Hr] = layout_.size ?? [211, Hb];
     const off = Wb - Wr; // the reading column is the right part of the page
     const [x0, x1] = st.view === 'read' ? [off, Wb] : st.view === 'clean' ? [0, off] : [0, Wb];
     const cssW = Math.round((scroll.clientWidth - 12) * Math.min(1.6, Math.max(.8, st.size / 1.35)));
@@ -329,10 +335,10 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     const X = (x) => (off + x / 100 * Wr - x0) * k; // % of the reading page → css px on the canvas
     const Y = (y) => y / 100 * Hr * k;
     // the red te'amim: "screen" turns the black ink red and leaves the white paper white
-    if (st.stops && st.view !== 'clean' && layout.red?.length) {
+    if (st.stops && st.view !== 'clean' && layout_.red?.length) {
       ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = '#d0021b';
-      for (let i = 0; i < layout.red.length; i += 4) {
-        const [x, y, w, h] = layout.red.slice(i, i + 4);
+      for (let i = 0; i < layout_.red.length; i += 4) {
+        const [x, y, w, h] = layout_.red.slice(i, i + 4);
         ctx.fillRect((X(x) - .6) * dpr, (Y(y) - .6) * dpr, (w / 100 * Wr * k + 1.2) * dpr, (h / 100 * Hr * k + 1.2) * dpr);
       }
       ctx.globalCompositeOperation = 'source-over';
@@ -340,10 +346,10 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     // the words: a box over each word of the reading, for the grey stops, the word being read, and a tap to hear it
     const box = el('div', { className: 'tp-pdf', style: `width:${cssW}px` }, canvas);
     spans = [];
-    if (st.view !== 'clean' && layout.box) {
-      const flags = words.flatMap(l => l[2].flat()).map(w => (Array.isArray(w) ? w[1] ?? 0 : 0));
-      for (let i = 0; i * 4 < layout.box.length; i++) {
-        const [x, y, w, h] = layout.box.slice(i * 4, i * 4 + 4);
+    if (st.view !== 'clean' && layout_.box) {
+      const flags = words_.flatMap(l => l[2].flat()).map(w => (Array.isArray(w) ? w[1] ?? 0 : 0));
+      for (let i = 0; i * 4 < layout_.box.length; i++) {
+        const [x, y, w, h] = layout_.box.slice(i * 4, i * 4 + 4);
         const d = el('div', { className: `tp-hit${flags[i] & 2 ? ' last' : ''}`, onclick: () => seek(i) });
         Object.assign(d.style, { left: X(x) + 'px', top: Y(y) + 'px', width: w / 100 * Wr * k + 'px', height: h / 100 * Hr * k + 'px' });
         spans[i] = d; box.append(d);
@@ -353,9 +359,12 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     lit = -1; tick();
   }
   async function draw() {
+    if (loading) return;
+    const my = ++drawing; // a page still being drawn for the aliyah before this one is dropped
     const url = part && !part.haftara && layout ? await hasPdf() : null;
+    if (my !== drawing) return;
     scroll.classList.toggle('tr-pdf', !!url);
-    if (url) { scroll.classList.remove('tr-page', 'tr-flow', 'tr-both', 'tr-only-read', 'tr-only-clean'); drawPdf(url); return; }
+    if (url) { scroll.classList.remove('tr-page', 'tr-flow', 'tr-both', 'tr-only-read', 'tr-only-clean'); drawPdf(url, my); return; }
     scroll.classList.toggle('tr-page', !!layout && !part?.haftara);
     scroll.classList.toggle('tr-both', st.view === 'both' && !part?.haftara);
     scroll.classList.toggle('tr-only-read', st.view === 'read' || !!part?.haftara);
