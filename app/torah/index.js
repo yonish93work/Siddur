@@ -311,7 +311,9 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     if (pdfFor !== url) { pdfDoc = await pdfjs.getDocument({ url, isEvalSupported: false }).promise; pdfFor = url; }
     const page = await pdfDoc.getPage(1);
     if (my !== drawing) return;
-    const [, , Wb, Hb] = page.view;
+    // the page size: most of these pages do not start at 0 (their box starts 2 or 3 points in), so the size is
+    // end minus start; with the end alone the red te'amim and the word boxes sat 2 or 3 points off the letters
+    const Wb = page.view[2] - page.view[0], Hb = page.view[3] - page.view[1];
     const [Wr, Hr] = layout.size ?? [211, Hb];
     const off = Wb - Wr; // the reading column is the right part of the page
     const [x0, x1] = st.view === 'read' ? [off, Wb] : st.view === 'clean' ? [0, off] : [0, Wb];
