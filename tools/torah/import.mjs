@@ -8,8 +8,9 @@
 //
 // Run: node tools/torah/import.mjs ויגש ויחי שמות     (some readings, by name)
 //      node tools/torah/import.mjs all                (everything, about 96 readings)
-// Readings copied before are kept; "fresh" copies everything again, "retext" the text and page layout only
-// (keeping the timings). "pdf" also copies the tikkun page itself (<aliyah>.pdf, the two-column page, about 165 KB),
+// Readings copied before are kept; "fresh" copies everything again, "retext" the text, the page layout and the timings
+// (the site divides readings anew now and then, and old timings would then run too fast or too slow).
+// The timings of וזאת הברכה are made here (times.mjs) and always kept. "pdf" also copies the tikkun page itself (<aliyah>.pdf, the two-column page, about 165 KB),
 // which the app shows as it is, painting on it the red te'amim, the grey stops and the word being read.
 // Pages are fetched one at a time, slowly.
 // Every copied aliyah is checked word by word against the site's text before it is saved (see check()).
@@ -139,10 +140,13 @@ function compactWords(w, count) {
 
 mkdirSync(OUT, { recursive: true });
 const list = await get('/api/tikun2');
+// The site gives the number 720 to two readings, שבת חול המועד סוכות and שמחת תורה; here each has its own folder.
+for (const p of list) if (p.name === 'סוכות שבת ח.מ') p.value = 719;
+if (new Set(list.map(p => p.value)).size !== list.length) throw new Error('two readings with one number: ' + list.filter(p => list.some(q => q !== p && q.value === p.value)).map(p => `${p.value} ${p.name}`).join(', '));
 console.log(`${list.length} readings in the list`);
 
 // One aliyah: saved as <file>.json. A file copied before is kept (unless "fresh"; with "retext" its text and page
-// are copied again and its timings kept). Returns what info.json lists for it, or null when the site has no text.
+// and its timings are copied again). Returns what info.json lists for it, or null when the site has no text.
 async function aliyah(folder, n, audio, file, dir, name = '') {
   const out = join(dir, `${file}.json`);
   const where = `${dir.split(/[\\/]/).pop()}/${file}`;
@@ -152,9 +156,10 @@ async function aliyah(folder, n, audio, file, dir, name = '') {
   if (!text) return old ? { timed: Object.keys(old.words), haftara: !!old.haftara } : null;
   const lines = compactText(text);
   check(text, lines, where);
-  let words = old?.words;
+  const own = old?.clips; // timings and pieces of recordings made by times.mjs
+  let words = own ? old.words : null;
   if (!words) { words = {}; for (const c of audio) { const w = await get(`${folder}_align/${n}${c}.words.json`); if (w) words[c] = compactWords(w, text.words); } }
-  writeFileSync(out, JSON.stringify({ lines, count: text.words, words, haftara: !text.lines, ...(await page(folder, n, text)) }));
+  writeFileSync(out, JSON.stringify({ lines, count: text.words, words, haftara: !text.lines, ...(await page(folder, n, text)), ...(own ? { clips: own } : {}) }));
   // the tikkun page itself (the two columns: the reading, and the text as in the scroll)
   if (wanted.includes('pdf') && text.lines) { const pdf = await get(`${folder}${n}.pdf`, 'bytes'); if (pdf) writeFileSync(join(dir, `${file}.pdf`), pdf); }
   return { timed: Object.keys(words), haftara: !text.lines };
