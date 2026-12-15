@@ -19,8 +19,8 @@ import { SIDDURIM, host } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
 import { renderLibrary } from './library/index.js';
 import { openMinhagane } from './minhagane.js';
-import './tichlal/index.js';
-import './rinat/index.js'; // סידור רינת ישראל, נוסח ספרד. To take it out: delete this line and the folder app/rinat. // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
+import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
+import './rinat/index.js'; // סידור רינת ישראל, נוסח ספרד. To take it out: delete this line and the folder app/rinat.
 import pagesData from '../data/pages.json';
 import crops from '../data/crops.json';
 
@@ -87,7 +87,7 @@ function infoFor(prayer, civil) {
   const sp = settings.special;
   if (!sp || sp.date !== iso(civil) || prayer === 'arvit' || info.holy) return info;
   const reason = SPECIAL[sp.kind];
-  return { ...info, noTachanun: info.noTachanun ?? reason, noTachanunMincha: info.noTachanunMincha ?? reason, avel: sp.kind === 'avel' };
+  return { ...info, noTachanun: info.noTachanun ?? reason, noTachanunMincha: info.noTachanunMincha ?? reason, avel: sp.kind === 'avel', chatan: sp.kind === 'chatan' };
 }
 
 function prayerPlan(prayer, civil) {
@@ -223,7 +223,7 @@ const holyName = (prayer, civil) => { const i = dayInfo(prayerDate(prayer, civil
 function prayerButtons(dates, current) {
   return el('div', { className: 'seg', role: 'group', ariaLabel: 'תפילות' }, ['shacharit', 'mincha', 'arvit'].map(prayer => {
     const civil = dates[prayer], holy = holyName(prayer, civil), d = prayerDate(prayer, civil);
-    const b = el('button', { type: 'button', className: prayer === current ? 'on' : '', onclick: () => (alt() ? alt().openPrayer(prayer, dayInfo(prayerDate(prayer, civil), opts())) : openPrayer(prayer, civil)) },
+    const b = el('button', { type: 'button', className: prayer === current ? 'on' : '', onclick: () => (alt() ? alt().openPrayer(prayer, infoFor(prayer, civil)) : openPrayer(prayer, civil)) },
       icon(prayer),
       el('b', { textContent: PRAYERS[prayer].name }),
       el('small', { textContent: holy ? `${holy}: לא מוצג` : `${prayer === 'arvit' ? 'ליל ' : ''}${weekdayName(prayer === 'arvit' ? d.greg() : civil)}` }));
@@ -278,7 +278,7 @@ function renderHome() {
     // Under the name: the date, and the time that matters for this prayer.
     const key = { shacharit: ['סוף זמן תפילה (גר"א)', 'סוף זמן תפילה'], mincha: ['שקיעה', 'שקיעה'] }[current];
     const line = key && z[key[0]]?.getTime() > Date.now() ? `${heb(d)} · ${key[1]} ${time(z[key[0]])}` : `${current === 'arvit' ? 'ליל ' : ''}${heb(d)}`;
-    nowBox = el('button', { type: 'button', className: 'nowcard', onclick: () => (alt() ? alt().openPrayer(current, dayInfo(prayerDate(current, dates[current]), opts())) : openPrayer(current, dates[current])) },
+    nowBox = el('button', { type: 'button', className: 'nowcard', onclick: () => (alt() ? alt().openPrayer(current, infoFor(current, dates[current])) : openPrayer(current, dates[current])) },
       medal(current),
       el('span', { className: 'txt' }, el('small', { textContent: 'התפילה עכשיו' }), el('b', { className: 'gold', textContent: PRAYERS[current].name }), el('span', { textContent: line })),
       goArrow());

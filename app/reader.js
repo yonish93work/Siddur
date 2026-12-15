@@ -45,6 +45,21 @@ export function openReader(plan, options) {
   closeReader();
   const entries = [];
   entries.push(...entriesOf(plan.segments)); // a page that ends one part and starts the next is shown once
+  // Another siddur's page with nothing left on it today (a whole page of halacha notes in the Tichlal, or the psalms
+  // of the other days) is left out.
+  if (options.book && !options.margins) {
+    const hide = (options.notToday ?? 'hide') === 'hide';
+    const empty = e => {
+      const c = options.crops[e.n - 1];
+      const boxes = [...(c?.[6] ?? []), ...(hide ? ((e.chazara && plan.chazara) || plan).skips?.get(e.n) ?? [] : [])];
+      if (!boxes.length) return false;
+      let y = c[1] + 4;
+      for (const b of boxes.filter(b => b[2] - b[0] > (c[2] - c[0]) / 2).sort((a, b) => a[1] - b[1])) if (b[1] <= y + 8) y = Math.max(y, b[3]);
+      return y >= c[3] - 4;
+    };
+    const kept = entries.filter(e => !empty(e));
+    if (kept.length) entries.splice(0, entries.length, ...kept);
+  }
   // A reminder or a coloured box is shown where its page first appears.
   const seen = new Set();
   // (The repetition of the Amida counts on its own: its pages get the reminders of the repetition.)
@@ -162,7 +177,7 @@ function fit(list) {
   const host = $('r-pages');
   const W = host.clientWidth - 8, H = host.clientHeight - 8;
   // Every page gets the same frame (the usual printed height of a page), so no page changes size when turning.
-  const parts = list.map(e => { const c = cropOf(e); return { w: c[2] - c[0], h: pageH() }; });
+  const parts = list.map(e => { const c = cropOf(e); return { w: c[2] - c[0], h: pageH(e) }; });
   const scale = Math.min(W / parts.reduce((a, p) => a + p.w, 0), H / Math.max(...parts.map(p => p.h))) * state.zoom;
   return parts.map(p => ({ w: Math.floor(p.w * scale), h: Math.floor(p.h * scale) }));
 }
@@ -176,8 +191,8 @@ async function drawPage(e, size) {
     return clone(await job);
   }
   const job = (async () => {
-    const pdf = await loadPdf(null, s.book?.file);
-    const page = await pdf.getPage(e.n);
+    const [file, k] = fileOf(e.n);
+    const page = await (await loadPdf(null, file)).getPage(k);
     const [l, , r] = cropOf(e), [t, b, cut] = shown(e);
     // Sharper than the screen, so zooming in with two fingers stays readable; capped to spare memory.
     const px = Math.min(size.w * Math.min(devicePixelRatio || 1, 3) * (s.zoom > 1 ? 1 : 1.25), 2600);
@@ -205,7 +220,7 @@ async function drawPage(e, size) {
       fill(L.skips?.get(e.n), hide === 'hide' ? '#fff' : hide === 'grey' ? SKIP : null, hide === 'hide' ? 'source-over' : 'multiply');
       fill(L.marks?.get(e.n), SAY_COLORS[s.sayColor ?? 'yellow'], 'multiply');
     }
-    if (!cut.length) return framed(canvas, scale);
+    if (!cut.length) return framed(canvas, scale, e);
     // Parts hidden today in the middle of the page are cut out, so the text that is said fills the screen.
     const out = document.createElement('canvas');
     out.width = canvas.width;
@@ -219,7 +234,7 @@ async function drawPage(e, size) {
       to += hgt; from = y1;
     }
     canvas.width = canvas.height = 0;
-    return framed(out, scale);
+    return framed(out, scale, e);
   })();
   s.cache.set(key, job);
   while (s.cache.size > 8) {
@@ -413,13 +428,21 @@ function place(leaf, like) {
 // 33 to 795-805 points.
 // [left, top, right, bottom] in PDF points: for תפילת שלמה the text column 56-540 and the print 30-806; another
 // siddur gives its own (options.book.frame, e.g. data/rinat/book.json).
-const frame = () => state.book?.frame ?? [56, 30, 540, 806];
-const pageH = () => frame()[3] - frame()[1]; // the height of the frame of every page, in PDF points
+// A siddur in parts (the Tichlal of מן חקנא: book.parts = [[file, pages, frame]]) gives each part its own file and frame.
+const partOf = n => {
+  for (const p of state.book?.parts ?? []) { if (n <= p[1]) return [p, n]; n -= p[1]; }
+  return [null, n];
+};
+// (book.frames: the frame of even and odd pages, when their columns differ, as in רינת ישראל)
+const frame = e => partOf(e.n)[0]?.[2] ?? state.book?.frames?.[e.n % 2] ?? state.book?.frame ?? [56, 30, 540, 806];
+const pageH = e => frame(e)[3] - frame(e)[1]; // the height of the frame of the page, in PDF points
+// The file a page is in, and its number there.
+const fileOf = n => { const [p, k] = partOf(n); return p ? [p[0], k] : [state.book?.file, n]; };
 
 // The drawn page put in the common frame: from the top, the rest in the page colour; a page that prints more than
 // the frame holds is made a little smaller to fit (centred).
-function framed(content, scale) {
-  const H = Math.round(pageH() * scale);
+function framed(content, scale, e) {
+  const H = Math.round(pageH(e) * scale);
   if (content.height === H) return content;
   const f = document.createElement('canvas');
   f.width = content.width; f.height = H;
@@ -436,7 +459,10 @@ function framed(content, scale) {
 function shown(e) {
   const c = state.crops[e.n - 1], [l, , r] = cropOf(e);
   let t = c[1], b = c[3];
-  const hidden = e.first && (state.notToday ?? 'hide') === 'hide' ? layerOf(e).skips?.get(e.n) ?? [] : [];
+  const hidden = e.first && (state.notToday ?? 'hide') === 'hide' ? [...layerOf(e).skips?.get(e.n) ?? []] : [];
+  // Another siddur's printed notes (the halacha boxes of the Tichlal), covered while the side notes are off, are left
+  // out like a part not said today, so the prayer fills the page.
+  if (state.book && !state.margins) hidden.push(...c[6]);
   const wide = hidden.filter(h => h[2] - h[0] >= (r - l) * 0.5);
   for (let changed = true; changed;) {
     changed = false;
@@ -465,7 +491,7 @@ function cropOf(e) {
   if (state.margins) return c;
   // Sideways: exactly the text column (so no side note peeks in), widened for an addition said today that is
   // printed in the margin. Up and down: the same frame on every page.
-  const [cl, ft, cr, fb] = frame();
+  const [cl, ft, cr, fb] = frame(e);
   const keep = (layerOf(e).keep?.get(n) ?? []).filter(k => k[2] <= cl + 14 || k[0] >= cr - 14); // only those in a margin
   // The same width on every page (the text column of the siddur, 56-540): pages keep one size, the spine stays in one
   // place, and a turned page lands exactly where the next one is. Side notes there are covered.

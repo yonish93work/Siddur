@@ -26,7 +26,6 @@ cpSync(at("node_modules", "@fontsource", "frank-ruhl-libre", "LICENSE"), join(DI
 for (const s of ['hebrew', 'latin']) for (const w of [400, 500, 600, 700]) cpSync(at("node_modules", "@fontsource", "heebo", "files", `heebo-${s}-${w}-normal.woff2`), join(DIST, "fonts", `heebo-${s}-${w}-normal.woff2`));
 cpSync(at("node_modules", "@fontsource", "heebo", "LICENSE"), join(DIST, "fonts", "LICENSE-heebo.txt"));
 cpSync(at('source', 'siddur.pdf'), join(DIST, 'siddur.pdf'));
-// The text of the Tichlal (app/tichlal), while it is part of the project.
 // The Torah-reading fonts (Culmus: Keter YG and Stam Sefarad, GPL with the font exception).
 cpSync(at('app', 'torah', 'fonts'), join(DIST, 'fonts', 'torah'), { recursive: true });
 // The Torah-reading data (app/torah), copied from data/torah.
@@ -35,7 +34,8 @@ if (existsSync(at('data', 'torah'))) cpSync(at('data', 'torah'), join(DIST, 'tor
 if (existsSync(at('source', 'rinat-israel.pdf'))) { cpSync(at('source', 'rinat-israel.pdf'), join(DIST, 'rinat-israel.pdf')); cpSync(at('data', 'rinat'), join(DIST, 'rinat'), { recursive: true }); }
 // The library of "מן חקנא" (app/library), copied from data/library.
 if (existsSync(at('data', 'library'))) cpSync(at('data', 'library'), join(DIST, 'library'), { recursive: true });
-if (existsSync(at('data', 'tichlal', 'tichlal.json'))) cpSync(at('data', 'tichlal', 'tichlal.json'), join(DIST, 'tichlal.json'));
+// The Tichlal (app/tichlal): its contents, page frames and the boxes of the day; its pages are those of the library.
+for (const f of ['contents', 'book', 'crops', 'days']) if (existsSync(at('data', 'tichlal', `${f}.json`))) { mkdirSync(join(DIST, 'tichlal'), { recursive: true }); cpSync(at('data', 'tichlal', `${f}.json`), join(DIST, 'tichlal', `${f}.json`)); }
 // The "legacy" build of PDF.js also runs on older phones.
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(at('node_modules', 'pdfjs-dist', 'legacy', 'build', f), join(DIST, 'vendor', f));
 cpSync(at('node_modules', 'pdfjs-dist', 'standard_fonts'), join(DIST, 'vendor', 'standard_fonts'), { recursive: true });
