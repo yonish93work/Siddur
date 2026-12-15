@@ -13,3 +13,6 @@ node_modules/
 
 # The pages of מן חקנא (data/torah, data/library, about 280 MB) are in git since 2026-12-15, so the website build on
 # GitHub has them (with the permission of the site owner).
+
+# Reading pages of מן חקנא fetched by tools/torah/align.mjs
+tools/torah/cache-rpdf/

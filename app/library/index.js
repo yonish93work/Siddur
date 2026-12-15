@@ -136,9 +136,10 @@ export async function renderLibrary(container, { back, torah } = {}) {
         const width = Math.min(pages.clientWidth - 12, 900), dpr = Math.min(3, devicePixelRatio || 1);
         for (let p = 1; p <= doc.numPages; p++) {
           const page = await doc.getPage(p);
-          const s = width / page.view[2];
+          const [pw, ph] = [page.view[2] - page.view[0], page.view[3] - page.view[1]]; // the box may not start at 0
+          const s = width / pw;
           const c = document.createElement('canvas');
-          c.width = Math.round(page.view[2] * s * dpr); c.height = Math.round(page.view[3] * s * dpr); c.style.width = width + 'px';
+          c.width = Math.round(pw * s * dpr); c.height = Math.round(ph * s * dpr); c.style.width = width + 'px';
           const ctx = c.getContext('2d', { alpha: false }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
           await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale: s * dpr }) }).promise;
           if (my !== drawing) return;
