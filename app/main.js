@@ -784,7 +784,8 @@ chooseNusach();
 // ---- on the first opening: which nusach the user prays in (it can be changed in the settings at any time)
 function chooseNusach() {
   if (settings.siddurChosen || !SIDDURIM.size) return;
-  const COMING = ['אשכנז', 'עדות המזרח', 'מרוקו'];
+  // Other nusachim to come (none for now: Yemenite siddurim only, the owner, 2026-12-15)
+  const COMING = [];
   const pickOne = id => { settings.siddur = id; settings.siddurChosen = true; save(); box.remove(); go('home'); };
   const option = (id, name, nusach) => el('button', { type: 'button', className: 'card nus', onclick: () => pickOne(id) }, el('b', { textContent: name }), el('small', { textContent: nusach }));
   const box = el('div', { className: 'nus-wrap', role: 'dialog', ariaModal: 'true', ariaLabel: 'בחירת נוסח' },
@@ -793,7 +794,7 @@ function chooseNusach() {
       el('p', { className: 'sub', textContent: 'אפשר להחליף בכל רגע בהגדרות.' }),
       option('shlomo', 'תפילת שלמה', 'תימן · נוסח שאמי'),
       ...[...SIDDURIM].map(([id, x]) => option(id, x.name, `${x.family ?? 'תימן'} · ${x.nusach}`)),
-      el('p', { className: 'sub', style: 'margin:10px 0 0;font-size:.85rem', textContent: `בקרוב: ${COMING.join(' · ')}` })));
+      COMING.length ? el('p', { className: 'sub', style: 'margin:10px 0 0;font-size:.85rem', textContent: `בקרוב: ${COMING.join(' · ')}` }) : ''));
   document.body.append(box);
 }
 // Midnight and sunset pass while the app is open: refresh the home screen when the user comes back to it.
