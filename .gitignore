@@ -11,6 +11,5 @@ node_modules/
 /dist/
 /design-assets/
 
-# The tikkun pages of מן חקנא (about 190 MB): kept on this computer, not in git
-data/torah/**/*.pdf
-data/library/**/*.pdf
+# The pages of מן חקנא (data/torah, data/library, about 280 MB) are in git since 2026-12-15, so the website build on
+# GitHub has them (with the permission of the site owner).
