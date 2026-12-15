@@ -19,12 +19,17 @@ const TEHILIM_BOOKS = ['ספר ראשון', 'ספר שני', 'ספר שלישי'
 const CSS = `
 .lb-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .lb-cats button { border: 1px solid var(--line, #e3d6bb); background: linear-gradient(180deg, var(--card, #fff), var(--card2, #f8f0e0)); border-radius: 18px; padding: 14px 10px; font: 700 1rem var(--serif); color: inherit; text-align: center; box-shadow: var(--shadow); }
-.lb-cats .lb-main { grid-column: 1 / -1; background: var(--navy, #0f2346); color: var(--goldtext, #f3d27a); font-size: 1.2rem; }
-.lb-cats .lb-main small { color: var(--brand-ink, #f7eedb); }
+/* the Torah reading, the heart of the library: first, across the row, in large letters */
+.lb-cats .lb-main { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 22px 14px; background: linear-gradient(180deg, #17336a, var(--navy, #0f2346)); color: var(--goldtext, #f3d27a); font-size: 1.75rem; border: 2px solid #c9a24e; }
+.lb-cats .lb-main svg { width: 46px; height: 46px; flex: none; }
+.lb-cats .lb-main small { color: var(--brand-ink, #f7eedb); font-size: .95rem; margin-top: 4px; }
 .lb-cats small { display: block; font: 500 .75rem var(--sans); color: var(--muted, #6b5f49); margin-top: 3px; }
-.lb-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
-.lb-bar label { display: flex; flex-direction: column; gap: 3px; font: 600 .78rem var(--sans); color: var(--muted, #6b5f49); flex: 1 1 150px; }
-.lb-bar select { font: 500 1rem var(--sans); padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; }
+/* the part and the chazan, each on a full row so the whole name shows; the previous and next buttons under them */
+.lb-bar { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 640px) { .lb-bar { grid-template-columns: 1fr 1fr; } .lb-bar .lb-nav { grid-column: 1 / -1; } }
+.lb-bar label { display: flex; flex-direction: column; gap: 3px; font: 600 .8rem var(--sans); color: var(--muted, #6b5f49); }
+.lb-bar select { width: 100%; font: 600 1.05rem var(--sans); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; }
+.lb-bar .lb-nav button { flex: 1; padding: 9px 12px; font-size: .95rem; }
 .lb-nav { display: flex; gap: 6px; }
 .lb-nav button { border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; border-radius: 99px; padding: 6px 12px; font: 600 .85rem var(--sans); }
 .lb-player { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 6px; }
@@ -57,7 +62,12 @@ export async function renderLibrary(container, { back, torah, site } = {}) {
     body.replaceChildren(
       back ? el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ לקריאת התורה', onclick: back })) : '',
       el('div', { className: 'lb-cats' },
-        torah ? el('button', { type: 'button', className: 'lb-main', onclick: torah }, 'קריאת התורה', el('small', { textContent: 'תיקון קוראים והקלטות, פרשת השבוע' })) : '',
+        torah ? (() => {
+          const icon = el('span', { ariaHidden: 'true' });
+          icon.innerHTML = ICONS.scroll;
+          return el('button', { type: 'button', className: 'lb-main', onclick: torah }, icon.firstElementChild ?? icon,
+            el('span', {}, 'קריאת התורה', el('small', { textContent: 'תיקון קוראים והקלטות, פרשת השבוע' })));
+        })() : '',
         cats.map(c => el('button', { type: 'button', onclick: () => open(c) }, c.name, el('small', { textContent: `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}` }))),
         site ? el('button', { type: 'button', onclick: site }, 'האתר המלא', el('small', { textContent: 'מן חקנא – הלכה יומית, חדשות ועוד' })) : ''),
       credit);
