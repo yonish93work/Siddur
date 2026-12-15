@@ -24,9 +24,10 @@ const CSS = `
 .lb-cats .lb-main svg { width: 46px; height: 46px; flex: none; }
 .lb-cats .lb-main small { color: var(--brand-ink, #f7eedb); font-size: .95rem; margin-top: 4px; }
 /* out to the full website of מן חקנא, in the browser */
-.lb-cats .lb-site { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; padding: 12px 14px; border: 1.5px solid #c9a24e; background: linear-gradient(180deg, #fffaf0, #f5e8c9); font-size: 1.1rem; }
+.lb-cats .lb-site { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; padding: 12px 14px; border: 1.5px solid #c9a24e; background: linear-gradient(180deg, var(--card, #fffaf0), var(--card2, #f5e8c9)); font-size: 1.1rem; }
 .lb-cats .lb-site span { text-align: center; color: var(--ink, #2a2116); font-weight: 700; }
 .lb-cats .lb-site b { font: 700 1.6rem var(--sans); color: #b8862c; line-height: 1; }
+html.dark .lb-cats .lb-site b { color: #e8c46a; } /* night mode: the card and its words follow the theme colours */
 .lb-cats small { display: block; font: 500 .75rem var(--sans); color: var(--muted, #6b5f49); margin-top: 3px; }
 /* one row: the part, the chazan, previous and next (on a narrow phone the buttons show only their arrows) */
 .lb-head { font: 700 1.2rem var(--serif); margin: 0 0 8px; }
