@@ -20,7 +20,9 @@ import { renderTorah } from './torah/index.js';
 import { renderLibrary } from './library/index.js';
 import { openMinhagane } from './minhagane.js';
 import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
-import './rinat/index.js'; // סידור רינת ישראל, נוסח ספרד. To take it out: delete this line and the folder app/rinat.
+// סידור רינת ישראל (נוסח ספרד) is set aside for now (the owner, 2026-12-15: Yemenite siddurim only at first). It is all
+// kept in app/rinat, data/rinat and tools/rinat; to bring it back, restore this line and RINAT in tools/build.mjs:
+// import './rinat/index.js';
 import pagesData from '../data/pages.json';
 import crops from '../data/crops.json';
 
@@ -563,7 +565,7 @@ function renderCalendar() {
 // ---- sharing the app with others: the phone's own share list, or copying the message where there is none
 // WhatsApp marks: *bold*, _italic_. The link comes early, so WhatsApp shows its picture (og:image in index.html).
 const SHARE_TEXT = url => `🕍 *שערי תפילה*
-_סידור לכל העדות: תימן שאמי ובלדי, ספרד ועוד_
+_סידור לנוסחי תימן: שאמי ובלדי_
 
 פותח את התפילה של היום, ומציג תפילה של "היום" (יעלה ויבוא, עננו, על הניסים...)
 📖 דפי הסידור המקורי.
@@ -707,7 +709,7 @@ function renderSettings() {
         check('adjacent', 'מנחה וערבית סמוכות', 'במנחה בלי תחנון ובלי עלינו, עמוד 125')),
       shareCard(),
       el('p', { className: 'draft' }, 'הסידור נשמר בטלפון בפתיחה הראשונה (כ-13 מגה), ואחר כך עובד גם בלי אינטרנט. ', saved),
-      el('p', { className: 'draft', textContent: `גרסה ${__VERSION__}. שערי תפילה – סידור לכל העדות: תפילת שלמה (נוסח תימן שאמי), תכלאל (נוסח בלדי), רינת ישראל (נוסח ספרד). המיקום וההגדרות נשארים בטלפון ואינם נשלחים. תמונות הרקע: כתב יד של רבי שלום שבזי (תכלאל, 1676) וכתב יד תימני של "מורה נבוכים", נחלת הכלל.` })));
+      el('p', { className: 'draft', textContent: `גרסה ${__VERSION__}. שערי תפילה – סידור לנוסחי תימן: תפילת שלמה (נוסח שאמי) ותכלאל (נוסח בלדי). המיקום וההגדרות נשארים בטלפון ואינם נשלחים. תמונות הרקע: כתב יד של רבי שלום שבזי (תכלאל, 1676) וכתב יד תימני של "מורה נבוכים", נחלת הכלל.` })));
   const report = async () => {
     if (!saved.isConnected) return;
     // The whole app is saved once the background worker (sw.js) has finished installing.
