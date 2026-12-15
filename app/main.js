@@ -736,7 +736,7 @@ function go(name, keepScroll = false) {
 // The "ספרייה" tab: the library (app/library), whose first card is the Torah reading (app/torah).
 function openLibrary() {
   const torah = () => renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami', back: openLibrary });
-  renderLibrary($('torah'), { torah, site: () => openMinhagane('/') });
+  renderLibrary($('torah'), { torah });
 }
 const TORAH_FROM_SITE = false;
 $('nav').onclick = e => {

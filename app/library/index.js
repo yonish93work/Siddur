@@ -23,6 +23,10 @@ const CSS = `
 .lb-cats .lb-main { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 22px 14px; background: linear-gradient(180deg, #17336a, var(--navy, #0f2346)); color: var(--goldtext, #f3d27a); font-size: 1.75rem; border: 2px solid #c9a24e; }
 .lb-cats .lb-main svg { width: 46px; height: 46px; flex: none; }
 .lb-cats .lb-main small { color: var(--brand-ink, #f7eedb); font-size: .95rem; margin-top: 4px; }
+/* out to the full website of מן חקנא, in the browser */
+.lb-cats .lb-site { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; padding: 12px 14px; border: 1.5px solid #c9a24e; background: linear-gradient(180deg, #fffaf0, #f5e8c9); font-size: 1.1rem; }
+.lb-cats .lb-site span { text-align: center; color: var(--ink, #2a2116); font-weight: 700; }
+.lb-cats .lb-site b { font: 700 1.6rem var(--sans); color: #b8862c; line-height: 1; }
 .lb-cats small { display: block; font: 500 .75rem var(--sans); color: var(--muted, #6b5f49); margin-top: 3px; }
 /* the part and the chazan, each on a full row so the whole name shows; the previous and next buttons under them */
 .lb-bar { display: grid; grid-template-columns: 1fr; gap: 10px; }
@@ -46,8 +50,8 @@ const loadPdfjs = async () => {
 };
 
 // back: a function that returns to the screen the library was opened from (the Torah reading)
-// torah: opens the Torah reading (the first card); site: opens the full website of מן חקנא (the last card)
-export async function renderLibrary(container, { back, torah, site } = {}) {
+// torah: opens the Torah reading (the first card). Under it, a link out to the full website of מן חקנא.
+export async function renderLibrary(container, { back, torah } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
   const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'ספרייה' }), el('p', { className: 'sub', textContent: 'תהלים, פרקי אבות, מגילות, תפילות ופיוטים, עם הקלטות של חזנים תימנים' }));
   const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
@@ -68,8 +72,9 @@ export async function renderLibrary(container, { back, torah, site } = {}) {
           return el('button', { type: 'button', className: 'lb-main', onclick: torah }, icon.firstElementChild ?? icon,
             el('span', {}, 'קריאת התורה', el('small', { textContent: 'תיקון קוראים והקלטות, פרשת השבוע' })));
         })() : '',
-        cats.map(c => el('button', { type: 'button', onclick: () => open(c) }, c.name, el('small', { textContent: `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}` }))),
-        site ? el('button', { type: 'button', onclick: site }, 'האתר המלא', el('small', { textContent: 'מן חקנא – הלכה יומית, חדשות ועוד' })) : ''),
+        el('a', { className: 'lb-site', href: 'https://minhagane.com', target: '_blank', rel: 'noopener' },
+          el('span', {}, 'לאתר המלא של מן חקנא', el('small', { textContent: 'הלכה יומית, חדשות, הקלטות ועוד · נפתח בדפדפן' })), el('b', { ariaHidden: 'true', textContent: '↗' })),
+        cats.map(c => el('button', { type: 'button', onclick: () => open(c) }, c.name, el('small', { textContent: `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}` })))),
       credit);
   }
 
