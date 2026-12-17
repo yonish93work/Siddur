@@ -17,6 +17,7 @@ import { JERUSALEM, CITIES, situation, civilDate, addDays, prayerDate, zmanimLis
 import { openReader, closeReader } from './reader.js';
 import { SIDDURIM, host } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
+import { sendToUs, details, channels } from './contact.js';
 import { renderLibrary } from './library/index.js';
 import { openMinhagane } from './minhagane.js';
 import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
@@ -180,10 +181,24 @@ function reopen(r) {
 // ---- "report a mistake": a ready message with everything needed to find the place
 async function report(plan, w) {
   const lines = [`דיווח על טעות ב"ובואי תימן" (סידור ${alt()?.name ?? 'תפילת שלמה'})`, `תפילה: ${plan.title}`, plan.sub ? `תאריך: ${plan.sub}` : '', w ? `מקום: ${w.segment}, עמוד ${w.page}` : '',
-    `גרסה: ${__VERSION__}`, settings.special ? `הגדרה מיוחדת: ${SPECIAL[settings.special.kind]}` : '', '', 'מה לא נכון:'].filter((x, k, a) => x !== '' || a[k - 1] !== '');
-  const text = lines.join('\n');
-  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
-  open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    details(), settings.special ? `הגדרה מיוחדת: ${SPECIAL[settings.special.kind]}` : '', '', 'מה לא נכון:'].filter((x, k, a) => x !== '' || a[k - 1] !== '');
+  sendToUs(lines.join('\n'), 'דיווח על טעות');
+}
+
+// ---- "report a mistake" and "contact us": a message to the owner of the app (app/contact.js)
+function contactCard() {
+  const ways = channels();
+  const row = (title, sub, label, text, subject) => {
+    const more = el('div', { style: 'display:flex;gap:8px;margin-top:8px', hidden: true },
+      ways.map(v => btn(v === 'whatsapp' ? 'בוואטסאפ' : 'במייל', () => sendToUs(text(), subject, v))));
+    return el('div', { className: 'set' }, el('span', {}, title, el('small', { textContent: sub })),
+      el('div', {}, btn(label, () => (ways.length > 1 ? (more.hidden = !more.hidden) : sendToUs(text(), subject)), 'btn primary'), more));
+  };
+  return el('section', { className: 'card', id: 'contact' },
+    el('div', { className: 'grp-h' }, medal('phone'), el('h2', { textContent: 'דיווח וצור קשר' })),
+    row('דיווח על טעות', 'בסידור, בלוח, בזמנים או בקריאת התורה', 'דווח',
+      () => `דיווח על טעות ב"ובואי תימן"\n${details()}\n\nאיפה (תפילה, עמוד, פרשה):\n\nמה לא נכון:\n`, 'דיווח על טעות'),
+    row('צור קשר', 'שאלה, הצעה או בקשה', 'כתוב לנו', () => `שלום,\n\n\n(${details()})`, 'ובואי תימן'));
 }
 
 let readerOpen = false, tab = 'home';
@@ -319,7 +334,8 @@ function renderHome() {
       times,
       specialCard(hd.greg()),
       shareCard(),
-      el('p', { className: 'draft', textContent: 'גרסת ניסיון: החוקים נכתבו לפי ההוראות שבסידור, ועדיין לא אומתו בידי בקיא במנהג. בכל ספק יש לנהוג לפי הסידור המודפס והרב.' })),
+      el('p', { className: 'draft', textContent: 'גרסת ניסיון: החוקים נכתבו לפי ההוראות שבסידור, ועדיין לא אומתו בידי בקיא במנהג. בכל ספק יש לנהוג לפי הסידור המודפס והרב.' }),
+      el('p', { className: 'draft', style: 'text-align:center' }, btn('מצאתם טעות? ספרו לנו', () => { go('settings'); requestAnimationFrame(() => $('contact')?.scrollIntoView({ block: 'center' })); }, 'btn'))),
   );
 }
 let timesOpen = false;
@@ -707,6 +723,7 @@ function renderSettings() {
       box('scroll', 'מנהג',
         check('walled', 'עיר מוקפת חומה', 'פורים בט״ו (ירושלים)'),
         check('adjacent', 'מנחה וערבית סמוכות', 'במנחה בלי תחנון ובלי עלינו, עמוד 125')),
+      contactCard(),
       shareCard(),
       el('p', { className: 'draft' }, 'הסידור נשמר בטלפון בפתיחה הראשונה (כ-13 מגה), ואחר כך עובד גם בלי אינטרנט. ', saved),
       el('p', { className: 'draft', textContent: `גרסה ${__VERSION__}. ובואי תימן ("עורי צפון ובואי תימן", שיר השירים ד, טז) – סידור לנוסחי תימן: תפילת שלמה (נוסח שאמי) ותכלאל (נוסח בלדי). המיקום וההגדרות נשארים בטלפון ואינם נשלחים. תמונות הרקע: כתב יד של רבי שלום שבזי (תכלאל, 1676) וכתב יד תימני של "מורה נבוכים", נחלת הכלל.` })));

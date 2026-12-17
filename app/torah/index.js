@@ -1,9 +1,10 @@
 // קריאת התורה: the weekly portion, by aliyah, with recordings of Yemenite chazanim, the word being read lit up,
 // and the places where the reader pauses (מעמידים). Text and timings: data/torah (tools/torah/import.mjs, from
 // "מן חקנא", minhagane.com, with written permission). The recordings are played from minhagane.com.
-import { HDate, Sedra, Locale } from '@hebcal/core';
+import { thisWeek } from './week.js';
 import { ICONS } from '../icons.js';
 import { openMinhagane } from '../minhagane.js';
+import { sendToUs, details } from '../contact.js';
 
 const SITE = 'https://minhagane.com';
 const TAAMIM = /[֑-֯]/g;
@@ -17,22 +18,6 @@ function el(tag, props = {}, ...kids) {
 }
 const store = { get() { try { return JSON.parse(localStorage.getItem('torah') ?? '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('torah', JSON.stringify(v)); } catch { /* storage blocked */ } } };
 const json = url => fetch(url).then(r => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); });
-
-// The portion read this Shabbat (or the next one), as named in the list of readings.
-const ALIAS = { 'בא': 'כי אני הכבדתי (בא)', 'מצורע': 'זאת תהיה', 'שלח': 'שלח לך' };
-const loose = s => s.replace(/[וי״"'\s]/g, '');
-function thisWeek(list, il) {
-  let d = new HDate();
-  for (let k = 0; k < 4; k++, d = new HDate(d.abs() + 7)) {
-    const r = new Sedra(d.getFullYear(), il).lookup(d);
-    if (r.chag) continue;
-    const names = r.parsha.map(p => Locale.gettext(p, 'he-x-NoNikud'));
-    const want = names.length > 1 ? loose(names.join('-')) : loose(ALIAS[names[0]] ?? names[0]);
-    const hit = list.find(p => loose(p.name) === want);
-    if (hit) return hit;
-  }
-  return null;
-}
 
 const CSS = `
 .tr-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -108,6 +93,23 @@ html.dark .tr-pdf { background: #fff; }
 .tr-stops .tr-w.last { background: #e4e2de; border-radius: 3px; }
 .tr-stops .tr-w.mm .red { visibility: visible; }
 .tr-w.mm.now { background: rgba(255, 210, 70, .75); }
+.tr-side { display: contents; }
+.tr-back { display: none; }
+/* A phone lying sideways: the controls and the player in a column at the side, the text beside them at full height,
+   and no big header. (The tab bar is made low for all screens, in style.css.) */
+@media (orientation: landscape) and (max-height: 600px) {
+  .screen:has(.tr-wrap) { max-width: none; padding: 0 max(10px, env(safe-area-inset-left)) calc(62px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-right)); }
+  .tr-hero { display: none; }
+  .tr-wrap { margin-top: 0; display: grid; grid-template-columns: minmax(250px, 32%) minmax(0, 1fr); align-items: start; column-gap: 10px; }
+  .tr-side { display: flex; flex-direction: column; gap: 8px; grid-row: 1 / span 3; position: sticky; top: 0; max-height: calc(100dvh - 62px - env(safe-area-inset-bottom)); overflow-y: auto; padding: max(8px, env(safe-area-inset-top)) 2px 8px; scrollbar-width: thin; }
+  .tr-side .card { padding: 10px 12px; }
+  .tr-side .tr-player { position: static; order: -1; }
+  .tr-back { order: -2; }
+  .tr-back { display: block; align-self: flex-start; flex: none; }
+  .tr-wrap > .tr-scroll { margin-top: max(8px, env(safe-area-inset-top)); }
+  .tr-wrap > .tr-scroll, .tr-wrap > .tr-note, .tr-wrap > .btn { grid-column: 2; }
+  .tr-wrap > .btn { justify-self: center; }
+}
 .tr-credit { margin: 0; text-align: center; font: 600 .82rem var(--sans); color: var(--gold-dark, #9a7428); }
 .tr-chazan { font: 600 .85rem var(--sans); color: inherit; }
 .tr-note a { color: inherit; }
@@ -122,17 +124,19 @@ let styled = false;
 // Chumash (the Shami custom). The first time, it follows the nusach chosen in the app.
 export async function renderTorah(container, { il = true, division = 'baladi', back } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
-  const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'קריאת התורה' }), el('p', { className: 'sub', textContent: 'תיקון קוראים והקלטות של חזנים תימנים' }),
+  const hero = el('header', { className: 'hero tr-hero' }, el('h1', { className: 'gold', textContent: 'קריאת התורה' }), el('p', { className: 'sub', textContent: 'תיקון קוראים והקלטות של חזנים תימנים' }),
     // the library of "מן חקנא": Tehillim, Pirkei Avot, the Megillot, prayers and piyyutim (app/library)
     back ? el('button', { type: 'button', className: 'btn', style: 'margin-top:10px', textContent: '→ לכל הספרייה', onclick: back }) : '');
-  const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
+  const body = el('div', { className: 'stack lift tr-wrap', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
   container.replaceChildren(hero, body);
 
   let list;
   try { list = await json('torah/index.json'); } catch { body.replaceChildren(el('p', { className: 'err', textContent: 'טעינת רשימת הפרשות נכשלה.' })); return; }
   const saved = store.get();
-  const st = { id: saved.id ?? thisWeek(list, il)?.id ?? list[0].id, n: saved.n ?? '1', chazan: saved.chazan ?? '', view: ['read', 'both', 'clean'].includes(saved.view) ? saved.view : (innerWidth >= 700 ? 'both' : 'read'), stops: saved.stops ?? true, size: saved.size ?? 1.35, speed: saved.speed ?? 1, division: saved.division ?? division };
-  const save = () => store.set({ id: st.id, n: st.n, chazan: st.chazan, view: st.view, stops: st.stops, size: st.size, speed: st.speed, division: st.division });
+  // Each new week opens on its portion; another portion chosen during the week stays until the week changes.
+  const week = thisWeek(list, il)?.id ?? null, newWeek = week !== null && saved.week !== week;
+  const st = { id: (newWeek ? week : saved.id) ?? week ?? list[0].id, n: newWeek ? '1' : saved.n ?? '1', chazan: saved.chazan ?? '', view: ['read', 'both', 'clean'].includes(saved.view) ? saved.view : (innerWidth >= 700 ? 'both' : 'read'), stops: saved.stops ?? true, size: saved.size ?? 1.35, speed: saved.speed ?? 1, division: saved.division ?? division };
+  const save = () => store.set({ week, id: st.id, n: st.n, chazan: st.chazan, view: st.view, stops: st.stops, size: st.size, speed: st.speed, division: st.division });
 
   // the portion chooser: by book; a portion not copied yet cannot be chosen
   const have = new Set(list.filter(p => p.ready).map(p => p.id));
@@ -160,9 +164,11 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
   const credit = el('p', { className: 'tr-credit' });
   const chazanLine = el('span', { className: 'tr-chazan' });
   const timedNote = el('span');
+  const side = el('div', { className: 'tr-side' });
   const scroll = el('div', { className: `tr-scroll${st.stops ? ' tr-stops' : ''}`, style: `font-size:${st.size}rem` });
 
-  body.replaceChildren(
+  side.append(
+    back ? el('button', { type: 'button', className: 'tr-small tr-back', textContent: '→ לכל הספרייה', onclick: back }) : '',
     el('section', { className: 'card' },
       el('div', { className: 'tr-bar' }, el('label', {}, 'פרשה', pick), el('label', {}, 'חזן', chazanSel)),
       el('div', { className: 'tr-row', style: 'margin-top:10px' }, el('span', { textContent: 'חלוקת העליות' }), divSeg),
@@ -173,11 +179,22 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
           el('button', { type: 'button', className: 'tr-small', textContent: 'א-', ariaLabel: 'הקטנת הכתב', onclick: () => zoom(-0.1) }),
           el('button', { type: 'button', className: 'tr-small', textContent: 'א+', ariaLabel: 'הגדלת הכתב', onclick: () => zoom(0.1) })))),
     el('section', { className: 'card tr-player' }, credit, audio, el('div', { className: 'tr-row' }, chazanLine, timedNote),
-      el('div', { className: 'tr-row' }, el('div', { style: 'display:flex;gap:6px;align-items:center' }, speed, loop, follow))),
+      el('div', { className: 'tr-row' }, el('div', { style: 'display:flex;gap:6px;align-items:center' }, speed, loop, follow))));
+
+  body.replaceChildren(
+    // the controls and the player: above the text, or beside it when the phone lies sideways (CSS below)
+    side,
     scroll,
+    el('button', { type: 'button', className: 'tr-small', style: 'align-self:center', textContent: 'דווח על טעות בקריאה', onclick: reportTorah }),
     el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', textContent: '"מן חקנא" – הבית ליהדות תימן', onclick: e => { e.preventDefault(); openMinhagane('/tikun2'); } })),
     el('button', { type: 'button', className: 'btn', style: 'align-self:center', textContent: 'לתהלים, הלכה יומית ועוד – באתר מן חקנא', onclick: () => openMinhagane('/') }));
 
+  // "report a mistake": the portion, the aliyah, the chazan and the moment in the recording, for the owner of the app
+  function reportTorah() {
+    const c = info?.chazan.find(x => x.code === st.chazan), t = Math.floor(audio.currentTime || 0);
+    sendToUs(['דיווח על טעות בקריאת התורה ("ובואי תימן")', `פרשה: ${info?.name ?? ''}, ${part?.haftara ? 'הפטרה' : `עלייה: ${part?.name ?? st.n}`} (${shamiHere() ? 'חומש' : 'בסת"י'})`,
+      c ? `חזן: ${c.name}, דקה ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '', details(), '', 'מה לא נכון:', ''].join('\n').replace(/\n\n\n+/g, '\n\n'), 'דיווח על טעות בקריאת התורה');
+  }
   let info = null, part = null, words = [], times = null, spans = [], parts = [], layout = null, drawing = 0, loading = false;
   let cuts = null, clips = [], clip = 0; // the pieces of recordings that read this aliyah (see setAudio)
   const shamiHere = () => st.division === 'shami' && info.shami?.length > 0;
@@ -196,7 +213,10 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
   }
   async function loadPart() {
     [...chips.children].forEach((b, k) => b.ariaPressed = String(parts[k].n === st.n));
-    chips.children[parts.findIndex(p => p.n === st.n)]?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    // the chosen aliyah into view in its row; only the row moves, not the page or the side column
+    const chip = chips.children[parts.findIndex(p => p.n === st.n)], keep = [scrollY, side.scrollTop];
+    chip?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    scrollTo(scrollX, keep[0]); side.scrollTop = keep[1];
     const mine = part = parts.find(p => p.n === st.n);
     loading = true; drawing++; // nothing is drawn until the text and the marks of this aliyah are here
     const data = await json(`torah/${st.id}/${part.file}.json`).catch(e => { if (part === mine) loading = false; throw e; });

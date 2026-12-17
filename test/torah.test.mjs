@@ -38,3 +38,16 @@ test('every reading in the list has a number and a folder of its own, with its o
   assert.equal(new Set(list.map(p => p.id)).size, list.length);
   for (const p of list.filter(p => p.ready)) assert.equal(read(`${p.id}/info.json`).name, p.name);
 });
+
+test('the portion of the week: found in the list every week of 5 years, in Israel and abroad, and the same all week', async () => {
+  const { thisWeek } = await import('../app/torah/week.js');
+  const list = read('index.json'), missing = [];
+  for (const il of [true, false]) for (let d = new Date(2026, 8, 13); d < new Date(2031, 8, 13); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const p = thisWeek(list, il, d);
+    if (!p) { missing.push(`${d.toDateString()} ${il}`); continue; }
+    assert.ok(p.ready, `${p.name} not copied`);
+    const sat = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6 - d.getDay());
+    assert.equal(p.id, thisWeek(list, il, sat).id, `${d.toDateString()}: not the portion of its Shabbat`);
+  }
+  assert.deepEqual(missing, []);
+});
