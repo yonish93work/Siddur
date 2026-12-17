@@ -18,7 +18,7 @@ import { openReader, closeReader } from './reader.js';
 import { SIDDURIM, host } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
 import { sendToUs, details, channels } from './contact.js';
-import { renderLibrary } from './library/index.js';
+import { renderLibrary, libraryShelf } from './library/index.js';
 import { openMinhagane } from './minhagane.js';
 import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
 // סידור רינת ישראל (נוסח ספרד) is set aside for now (the owner, 2026-12-15: Yemenite siddurim only at first). It is all
@@ -748,15 +748,17 @@ function go(name, keepScroll = false) {
   $('nav').hidden = false;
   for (const b of $('nav').children) b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   updateSky();
-  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: openLibrary })[name]();
+  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => openLibrary() })[name]();
   if (!keepScroll) scrollTo(0, 0);
 }
 // The "קריאת התורה" tab opens the website "מן חקנא" inside the app, for now (the owner's choice, 2026-12-14). Our own
 // Torah screen (app/torah) is kept and its data is being copied; to bring it back, remove the first condition.
-// The "ספרייה" tab: the library (app/library), whose first card is the Torah reading (app/torah).
-function openLibrary() {
-  const torah = () => renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami', back: openLibrary });
-  renderLibrary($('torah'), { torah });
+// The "תורה ולימוד" tab: the Torah reading (app/torah), and under it the shelf of the library (app/library). Prayers are
+// found in the table of contents; the library is for learning (the owner's wish, 2026-12-17).
+function openLibrary(atShelf = false) {
+  const back = () => { openLibrary(true); };
+  const shelf = () => libraryShelf(id => { renderLibrary($('torah'), { open: id, back }); scrollTo(0, 0); });
+  renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami', shelf, atShelf });
 }
 const TORAH_FROM_SITE = false;
 $('nav').onclick = e => {
@@ -796,7 +798,7 @@ function setupUpdates() {
 }
 
 // Drawn icons in the bottom bar.
-for (const [b, key] of [...$('nav').children].map((b, k) => [b, ['book', 'calendar', 'limud', 'scroll', 'gear'][k]])) b.querySelector('.ni').innerHTML = ICONS[key];
+for (const [b, key] of [...$('nav').children].map((b, k) => [b, ['book', 'scroll', 'limud', 'calendar', 'gear'][k]])) b.querySelector('.ni').innerHTML = ICONS[key];
 go('home');
 setupUpdates();
 chooseNusach();

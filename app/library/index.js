@@ -12,8 +12,16 @@ function el(tag, props = {}, ...kids) {
 }
 const store = { get() { try { return JSON.parse(localStorage.getItem('library') ?? '{}'); } catch { return {}; } }, set(v) { try { localStorage.setItem('library', JSON.stringify(v)); } catch { /* storage blocked */ } } };
 
-// The categories in the order of a reader: learning first, then the books, the prayers and the year, the songs.
-const ORDER = [10, 'tehilim', 13, 29, 5, 6, 7, 17, 4, 14, 23, 24, 12, 25, 8, 3, 2, 9, 11, 15, 18, 1, 19, 20, 21, 22, 26, 27, 28, 16, 30];
+// The categories, in groups (the owner's wish, 2026-12-17: the library is for learning; prayers are found in the
+// table of contents). The recordings of the prayers and the festivals are kept apart, at the end, for learning the tune.
+export const GROUPS = [
+  { name: 'ספרי קודש', ids: [10, 'tehilim', 13, 29] },
+  { name: 'חמש מגילות', ids: [5, 6, 7, 17, 4] },
+  { name: 'שירה ופיוט', ids: [26, 27, 28] },
+  { name: 'לימוד קריאה ודקדוק', ids: [16, 30] },
+  { name: 'האזנה לנוסח התפילות והמועדים', listen: true, ids: [14, 23, 24, 12, 25, 8, 3, 2, 9, 11, 15, 18, 1, 19, 20, 21, 22] },
+];
+const ORDER = GROUPS.flatMap(g => g.ids);
 const TEHILIM_BOOKS = ['ספר ראשון', 'ספר שני', 'ספר שלישי', 'ספר רביעי', 'ספר חמישי'];
 
 const CSS = `
@@ -46,6 +54,16 @@ html.dark .lb-cats .lb-site b { color: #e8c46a; } /* night mode: the card and it
 .lb-pages { background: #fff; border-radius: 16px; padding: 6px; box-shadow: inset 0 0 0 1px #ecdfc0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lb-pages canvas { display: block; max-width: 100%; }
 .lb-note { font: 400 .78rem var(--sans); color: var(--muted, #6b5f49); text-align: center; margin: 8px 0 0; }
+/* the shelf under the Torah reading: the books of the library in groups */
+.lb-shelf { display: flex; flex-direction: column; gap: 6px; }
+.lb-shelf > h2 { margin: 0; font: 700 1.3rem var(--serif); }
+.lb-shelf > p { margin: 0; }
+.lb-shelf h3 { margin: 10px 0 2px; font: 700 .95rem var(--sans); color: var(--gold-dark, #9a7428); }
+.lb-shelf .lb-cats { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.lb-shelf .lb-cats button { padding: 11px 8px; font-size: .98rem; border-radius: 14px; }
+.lb-shelf .lb-listen button { font: 600 .85rem var(--sans); padding: 8px 6px; box-shadow: none; background: var(--card, #fff); }
+.lb-shelf .lb-hint { font: 500 .78rem var(--sans); color: var(--muted, #6b5f49); margin: 0 0 4px; }
+.lb-shelf .lb-site { margin-top: 12px; }
 `;
 let styled = false, pdfjs = null;
 const loadPdfjs = async () => {
@@ -53,33 +71,43 @@ const loadPdfjs = async () => {
   return pdfjs;
 };
 
-// back: a function that returns to the screen the library was opened from (the Torah reading)
-// torah: opens the Torah reading (the first card). Under it, a link out to the full website of מן חקנא.
-export async function renderLibrary(container, { back, torah } = {}) {
+let index = null;
+const loadIndex = async () => (index ??= await fetch('library/index.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }));
+const categories = ix => new Map(ORDER.map(k => [k, k === 'tehilim' ? { id: 'tehilim', name: 'תהלים', items: ix.tehilim.map(t => ({ ...t, name: `פרק ${t.name}`, group: TEHILIM_BOOKS[t.book - 1] })) } : ix.categories.find(c => c.id === k)]).filter(([, c]) => c));
+const count = c => `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}`;
+
+// The shelf under the Torah reading: every category of the library, in its group. onOpen(id) opens one.
+export async function libraryShelf(onOpen) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
-  const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'ספרייה' }), el('p', { className: 'sub', textContent: 'תהלים, פרקי אבות, מגילות, תפילות ופיוטים, עם הקלטות של חזנים תימנים' }));
+  let cats;
+  try { cats = categories(await loadIndex()); } catch { return el('p', { className: 'err', textContent: 'טעינת הספרייה נכשלה.' }); }
+  return el('section', { className: 'card lb-shelf', id: 'lb-shelf' },
+    el('h2', { className: 'gold-ink', textContent: 'עוד ללימוד ולהאזנה' }),
+    el('p', { className: 'sub', style: 'margin:0', textContent: 'דפים והקלטות של חזנים תימנים, באדיבות "מן חקנא"' }),
+    GROUPS.flatMap(g => [
+      el('h3', { textContent: g.name }),
+      g.listen ? el('p', { className: 'lb-hint', textContent: 'ללימוד הניגון. כדי להתפלל: "תפילה" או "תוכן העניינים".' }) : '',
+      el('div', { className: `lb-cats${g.listen ? ' lb-listen' : ''}` }, g.ids.map(id => cats.get(id)).filter(Boolean)
+        .map(c => el('button', { type: 'button', onclick: () => onOpen(c.id) }, c.name, g.listen ? '' : el('small', { textContent: count(c) })))),
+    ]),
+    el('div', { className: 'lb-cats' }, el('a', { className: 'lb-site', href: 'https://minhagane.com', target: '_blank', rel: 'noopener' },
+      el('span', {}, 'לאתר המלא של מן חקנא', el('small', { textContent: 'הלכה יומית, חדשות, הקלטות ועוד · נפתח בדפדפן' })), el('b', { ariaHidden: 'true', textContent: '↗' }))));
+}
+
+// back: returns to the Torah reading. open: the id of the category to open (without it, the whole shelf).
+export async function renderLibrary(container, { back, open: openId } = {}) {
+  if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
+  const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'תורה ולימוד' }), el('p', { className: 'sub', textContent: 'ספרים, מגילות ופיוטים, עם הקלטות של חזנים תימנים' }));
   const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
   container.replaceChildren(hero, body);
-  let index;
-  try { index = await fetch('library/index.json').then(r => r.json()); } catch { body.replaceChildren(el('p', { className: 'err', textContent: 'טעינת הספרייה נכשלה.' })); return; }
-  const cats = ORDER.map(k => (k === 'tehilim' ? { id: 'tehilim', name: 'תהלים', items: index.tehilim.map(t => ({ ...t, name: `פרק ${t.name}`, group: TEHILIM_BOOKS[t.book - 1] })) } : index.categories.find(c => c.id === k))).filter(Boolean);
+  let cats;
+  try { cats = categories(await loadIndex()); } catch { body.replaceChildren(el('p', { className: 'err', textContent: 'טעינת הספרייה נכשלה.' })); return; }
   const credit = el('p', { className: 'lb-note' }, 'הדפים וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com', target: '_blank', rel: 'noopener', textContent: '"מן חקנא" – הבית ליהדות תימן' }));
 
   // ---- the list of categories
-  function home() {
-    body.replaceChildren(
-      back ? el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ לקריאת התורה', onclick: back })) : '',
-      el('div', { className: 'lb-cats' },
-        torah ? (() => {
-          const icon = el('span', { ariaHidden: 'true' });
-          icon.innerHTML = ICONS.scroll;
-          return el('button', { type: 'button', className: 'lb-main', onclick: torah }, icon.firstElementChild ?? icon,
-            el('span', {}, 'קריאת התורה', el('small', { textContent: 'תיקון קוראים והקלטות, פרשת השבוע' })));
-        })() : '',
-        el('a', { className: 'lb-site', href: 'https://minhagane.com', target: '_blank', rel: 'noopener' },
-          el('span', {}, 'לאתר המלא של מן חקנא', el('small', { textContent: 'הלכה יומית, חדשות, הקלטות ועוד · נפתח בדפדפן' })), el('b', { ariaHidden: 'true', textContent: '↗' })),
-        cats.map(c => el('button', { type: 'button', onclick: () => open(c) }, c.name, el('small', { textContent: `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}` })))),
-      credit);
+  async function home() {
+    body.replaceChildren(back ? el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ לקריאת התורה', onclick: back })) : '',
+      await libraryShelf(id => open(cats.get(id))), credit);
   }
 
   // ---- one category: the item, its chazan, its recording and its page
@@ -101,7 +129,7 @@ export async function renderLibrary(container, { back, torah } = {}) {
     const pages = el('div', { className: 'lb-pages' });
     const go = i => { k = (i + cat.items.length) % cat.items.length; show(); };
     body.replaceChildren(
-      el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: '→ כל הספרייה', onclick: home })),
+      el('div', { className: 'lb-nav' }, el('button', { type: 'button', textContent: back ? '→ לקריאת התורה ולספרייה' : '→ כל הספרייה', onclick: back ?? home })),
       el('section', { className: 'card' },
         el('h2', { className: 'lb-head', textContent: cat.name }),
         el('div', { className: 'lb-bar' }, el('label', { className: 'lb-part' }, cat.id === 'tehilim' ? 'פרק' : 'חלק', pick), el('label', { className: 'lb-chazan' }, 'חזן', chazanSel),
@@ -152,6 +180,6 @@ export async function renderLibrary(container, { back, torah } = {}) {
     }
     show();
   }
-  home();
+  if (openId !== undefined && cats.has(openId)) open(cats.get(openId)); else home();
 }
 export const LIBRARY_ICON = ICONS.book;
