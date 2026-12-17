@@ -2,7 +2,7 @@
 // WHERE THEY GO: the owner's WhatsApp number (international, digits only: 972 and the number without its first 0) and/or
 // e-mail address. While both are empty, the message opens in the phone's share list and the user chooses whom to send
 // it to (as before).
-export const CONTACT = { whatsapp: '', email: '' };
+export const CONTACT = { whatsapp: '972528669091', email: '' };
 
 export const channels = () => [CONTACT.whatsapp && 'whatsapp', CONTACT.email && 'email'].filter(Boolean);
 
