@@ -309,6 +309,13 @@ details.grp .list li { border-top: 1px solid rgba(201, 154, 54, .18); }
 .nav .ni svg { width: 23px; height: 23px; }
 .nav button[aria-current=page] { color: var(--goldtext); background: rgba(232, 196, 106, .16); }
 html.dark .nav { border: 1px solid rgba(232, 196, 106, .3); }
+/* a phone lying sideways: a low tab bar, the icon beside its name, so the screen keeps its height */
+@media (orientation: landscape) and (max-height: 600px) {
+  .nav { bottom: calc(6px + env(safe-area-inset-bottom)); padding: 3px; border-radius: 18px; max-width: 560px; }
+  .nav button { flex-direction: row; justify-content: center; gap: 6px; padding: 6px 2px; border-radius: 15px; font-size: .74rem; }
+  .nav .ni svg { width: 19px; height: 19px; }
+  .screen { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+}
 
 .update { position: sticky; top: 0; z-index: 30; background: var(--brand2); color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; justify-content: center; }
 .update button { background: var(--gold2); color: #2a1c14; border: 0; border-radius: 99px; padding: 6px 16px; font-weight: 700; }
