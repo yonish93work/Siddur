@@ -107,7 +107,7 @@ html.dark .tr-pdf { background: #fff; }
   .tr-back { order: -2; }
   .tr-back { display: block; align-self: flex-start; flex: none; }
   .tr-wrap > .tr-scroll { margin-top: max(8px, env(safe-area-inset-top)); }
-  .tr-wrap > .tr-scroll, .tr-wrap > .tr-note, .tr-wrap > .btn { grid-column: 2; }
+  .tr-wrap > .tr-scroll, .tr-wrap > .tr-note, .tr-wrap > .btn, .tr-wrap > .tr-small { grid-column: 2; }
   .tr-wrap > .btn { justify-self: center; }
 }
 .tr-credit { margin: 0; text-align: center; font: 600 .82rem var(--sans); color: var(--gold-dark, #9a7428); }
@@ -122,13 +122,17 @@ let styled = false;
 
 // division: how the portion is divided into aliyot. 'baladi' = בסת"י (the Baladi custom), 'shami' = as in the
 // Chumash (the Shami custom). The first time, it follows the nusach chosen in the app.
-export async function renderTorah(container, { il = true, division = 'baladi', back } = {}) {
+// shelf: makes the shelf of the library (app/library), shown under the reading; atShelf: open the screen there
+export async function renderTorah(container, { il = true, division = 'baladi', shelf, atShelf = false } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
   const hero = el('header', { className: 'hero tr-hero' }, el('h1', { className: 'gold', textContent: 'קריאת התורה' }), el('p', { className: 'sub', textContent: 'תיקון קוראים והקלטות של חזנים תימנים' }),
-    // the library of "מן חקנא": Tehillim, Pirkei Avot, the Megillot, prayers and piyyutim (app/library)
-    back ? el('button', { type: 'button', className: 'btn', style: 'margin-top:10px', textContent: '→ לכל הספרייה', onclick: back }) : '');
+    // down to the library of "מן חקנא" under the reading: Tehillim, Pirkei Avot, the Megillot, piyyutim (app/library)
+    shelf ? el('button', { type: 'button', className: 'btn', style: 'margin-top:10px', textContent: 'תהלים, מגילות, פיוטים ועוד ↓', onclick: () => toShelf() }) : '');
+  // outside the reading area, so the player that stays on top while reading stops before it
+  const shelfBox = el('div', { className: 'stack tr-shelf', style: 'margin-top:12px' });
+  const toShelf = (smooth = true) => shelfBox.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
   const body = el('div', { className: 'stack lift tr-wrap', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
-  container.replaceChildren(hero, body);
+  container.replaceChildren(hero, body, shelfBox);
 
   let list;
   try { list = await json('torah/index.json'); } catch { body.replaceChildren(el('p', { className: 'err', textContent: 'טעינת רשימת הפרשות נכשלה.' })); return; }
@@ -168,7 +172,7 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
   const scroll = el('div', { className: `tr-scroll${st.stops ? ' tr-stops' : ''}`, style: `font-size:${st.size}rem` });
 
   side.append(
-    back ? el('button', { type: 'button', className: 'tr-small tr-back', textContent: '→ לכל הספרייה', onclick: back }) : '',
+    shelf ? el('button', { type: 'button', className: 'tr-small tr-back', textContent: 'תהלים, מגילות ועוד ↓', onclick: () => toShelf() }) : '',
     el('section', { className: 'card' },
       el('div', { className: 'tr-bar' }, el('label', {}, 'פרשה', pick), el('label', {}, 'חזן', chazanSel)),
       el('div', { className: 'tr-row', style: 'margin-top:10px' }, el('span', { textContent: 'חלוקת העליות' }), divSeg),
@@ -186,8 +190,8 @@ export async function renderTorah(container, { il = true, division = 'baladi', b
     side,
     scroll,
     el('button', { type: 'button', className: 'tr-small', style: 'align-self:center', textContent: 'דווח על טעות בקריאה', onclick: reportTorah }),
-    el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', textContent: '"מן חקנא" – הבית ליהדות תימן', onclick: e => { e.preventDefault(); openMinhagane('/tikun2'); } })),
-    el('button', { type: 'button', className: 'btn', style: 'align-self:center', textContent: 'לתהלים, הלכה יומית ועוד – באתר מן חקנא', onclick: () => openMinhagane('/') }));
+    el('p', { className: 'tr-note' }, 'תיקון הקוראים, הטקסט וההקלטות באדיבות אתר ', el('a', { href: 'https://minhagane.com/tikun2', textContent: '"מן חקנא" – הבית ליהדות תימן', onclick: e => { e.preventDefault(); openMinhagane('/tikun2'); } })));
+  if (shelf) shelf().then(s => { shelfBox.replaceChildren(s); if (atShelf) toShelf(false); });
 
   // "report a mistake": the portion, the aliyah, the chazan and the moment in the recording, for the owner of the app
   function reportTorah() {
