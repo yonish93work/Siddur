@@ -198,7 +198,8 @@ function contactCard() {
     el('div', { className: 'grp-h' }, medal('phone'), el('h2', { textContent: 'דיווח וצור קשר' })),
     row('דיווח על טעות', 'בסידור, בלוח, בזמנים או בקריאת התורה', 'דווח',
       () => `דיווח על טעות ב"ובואי תימן"\n${details()}\n\nאיפה (תפילה, עמוד, פרשה):\n\nמה לא נכון:\n`, 'דיווח על טעות'),
-    row('צור קשר', 'שאלה, הצעה או בקשה', 'כתוב לנו', () => `שלום,\n\n\n(${details()})`, 'ובואי תימן'));
+    row('צור קשר', 'שאלה, הצעה או בקשה', 'כתוב לנו', () => `שלום,\n\n\n(${details()})`, 'ובואי תימן'),
+    el('p', { style: 'margin:10px 0 0;font-size:14px' }, el('a', { href: 'privacy.html', textContent: 'מדיניות פרטיות', style: 'color:var(--muted)' })));
 }
 
 let readerOpen = false, tab = 'home';

@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- The wide picture at the top of the app's page in Google Play (store/feature-graphic.png, 1024×500).
+     Made by tools/store/make.mjs, from the phone screenshots in store/screenshots. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Frank Ruhl Libre"; src: url("../../node_modules/@fontsource/frank-ruhl-libre/files/frank-ruhl-libre-hebrew-900-normal.woff2"); font-weight: 900; }
+  @font-face { font-family: "Heebo"; src: url("../../node_modules/@fontsource/heebo/files/heebo-hebrew-500-normal.woff2"); font-weight: 500; }
+  @font-face { font-family: "Heebo"; src: url("../../node_modules/@fontsource/heebo/files/heebo-hebrew-700-normal.woff2"); font-weight: 700; }
+  html, body { margin: 0; width: 1024px; height: 500px; overflow: hidden; }
+  body { background: #0f2550; font-family: Heebo, sans-serif; color: #f3ead4; position: relative; }
+  .bg { position: absolute; inset: 0; background: url("../../app/art/manuscript.webp") center / cover; opacity: .1; }
+  .shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 72% 45%, #1d3f80 0%, #12295a 55%, #0b1c3f 100%); opacity: .85; }
+  .text { position: absolute; right: 56px; top: 92px; width: 540px; text-align: center; }
+  .medal { width: 92px; height: 92px; margin: 0 auto 6px; border-radius: 50%; background: url("../../app/icons/icon-512.png") center / 152% no-repeat; box-shadow: 0 6px 18px #0007; }
+  h1 { margin: 0; font: 900 104px/1.05 "Frank Ruhl Libre", serif; background: linear-gradient(180deg, #f7dc8f, #d4a640 70%, #b8862c); -webkit-background-clip: text; color: transparent; }
+  .sub { margin: 16px auto 0; display: flex; align-items: center; gap: 18px; justify-content: center; font: 700 31px Heebo; color: #f2d58a; }
+  .sub::before, .sub::after { content: ""; width: 46px; height: 2px; background: #c9a24e; }
+  .lines { margin-top: 14px; font: 500 23px/1.6 Heebo; color: #eef0f6; }
+  .phone { position: absolute; width: 196px; height: 348px; border-radius: 26px; border: 7px solid #0a1430; box-shadow: 0 18px 40px #000a, 0 0 0 2px #c9a24e88; background: center top / cover no-repeat; }
+  .p1 { left: 60px; top: 96px; transform: rotate(-6deg); background-image: url("../../store/screenshots/1-home.png"); }
+  .p2 { left: 226px; top: 70px; transform: rotate(5deg); background-image: url("../../store/screenshots/2-prayer.png"); }
+</style>
+</head>
+<body>
+  <div class="bg"></div><div class="shade"></div>
+  <div class="phone p1"></div><div class="phone p2"></div>
+  <div class="text">
+    <div class="medal"></div>
+    <h1>ובואי תימן</h1>
+    <div class="sub">סידור לנוסחי תימן</div>
+    <div class="lines">שאמי ובלדי · התפילה של היום · קריאת התורה</div>
+  </div>
+</body>
+</html>
