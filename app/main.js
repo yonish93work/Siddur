@@ -581,10 +581,12 @@ function renderCalendar() {
 // ---- sharing the app with others: the phone's own share list, or copying the message where there is none
 // WhatsApp marks: *bold*, _italic_. The link comes early, so WhatsApp shows its picture (og:image in index.html).
 const SHARE_TEXT = url => `🕍 *ובואי תימן*
-_סידור לנוסחי תימן: שאמי ובלדי_
+סידורים לנוסחי תימן:
+- תפילת שלמה - שאמי
+- תכלאל - בלאדי
 
 📖 פותח את התפילה של היום בדפי הסידור המקורי, ומסמן מה מוסיפים היום (יעלה ויבוא, עננו, על הניסים...)
-📜 קריאת התורה: תיקון קוראים והקלטות של חזנים תימנים, והמילה הנקראת מודגשת
+📜 קריאת התורה: תיקון קוראים והקלטות של חזנים תימנים, ועוד המון.
 📚 ספרייה: תהלים, פרקי אבות, המגילות ועוד, עם הקלטות
 📅 לוח שנה עברי וזמני היום לפי העיר שלך
 🆓 חינם, בלי הרשמה, עובד גם בלי אינטרנט
