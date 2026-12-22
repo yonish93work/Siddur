@@ -47,10 +47,13 @@ const CSS = `
 .ch-opts .sz button { width: 34px; height: 30px; border-radius: 8px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; font: 700 .9rem var(--sans); }
 .ch-part { scroll-margin-top: 120px; }
 .ch-part > h2 { margin: 0 0 8px; font: 700 1.25rem var(--serif); color: var(--gold-dark, #9a7428); }
-.ch-text { font-family: var(--serif), 'Frank Ruhl Libre', serif; font-size: calc(1.2rem * var(--chs, 1)); line-height: 1.85; text-align: justify; }
-.ch-text .src { color: var(--ink, #24190f); }
-.ch-text .tg { display: block; font-size: .86em; color: var(--muted, #6c5a45); margin: 2px 0 6px; }
-.ch-text .cm { display: block; font-family: var(--sans); font-size: .78em; line-height: 1.7; color: #4b3f30; background: var(--soft, #f5ecda); border-radius: 10px; padding: 6px 10px; margin: 4px 0 10px; }
+/* the text in Keter YG, the font of the Torah reading (app/torah), a little thickened like a printed book; the
+   commentaries in Frank Ruhl, smaller */
+@font-face { font-family: "Keter YG"; src: url(fonts/torah/KeterYG-Medium.ttf) format("truetype"); font-display: swap; }
+.ch-text { font-family: "Keter YG", "Frank Ruhl Libre", serif; font-size: calc(1.3rem * var(--chs, 1)); line-height: 1.9; text-align: justify; color: #17130c; }
+.ch-text .src { color: #17130c; -webkit-text-stroke: .03em currentColor; paint-order: stroke fill; }
+.ch-text .tg { display: block; font-size: .84em; color: #5d4c36; margin: 2px 0 8px; }
+.ch-text .cm { display: block; font-family: "Frank Ruhl Libre", serif; font-size: .8em; line-height: 1.75; color: #3d3226; background: var(--soft, #f5ecda); border-radius: 10px; padding: 6px 10px; margin: 4px 0 10px; }
 .ch-text .cm br:first-child { display: none; }
 .ch-text .lbl { display: inline-block; font: 700 .85em var(--sans); background: #3377cc; color: #fff; border-radius: 6px; padding: 0 6px; margin-inline-end: 6px; }
 .ch-text .kv + br, .ch-text > br:first-child { display: none; }
@@ -60,7 +63,7 @@ const CSS = `
 .ch-text big { font: 700 1.15em var(--serif); color: var(--gold-dark, #9a7428); }
 .ch-no-tg .tg, .ch-no-cm .cm, .ch-no-kv .kv { display: none; }
 .ch-note { font: 400 .78rem var(--sans); color: var(--muted, #6c5a45); text-align: center; margin: 8px 0 0; }
-html.dark .ch-text .src { color: var(--ink); } html.dark .ch-text .cm { color: var(--ink); background: var(--soft); }
+html.dark .ch-text, html.dark .ch-text .src { color: var(--ink); } html.dark .ch-text .tg { color: var(--muted); } html.dark .ch-text .cm { color: var(--ink); background: var(--soft); }
 `;
 let styled = false, index = null;
 
