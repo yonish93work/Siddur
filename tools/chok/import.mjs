@@ -34,6 +34,9 @@ function clean(raw, title) {
   // Where an aliyah begins ("שני", "שלישי - שני במחוברין").
   s = s.replace(/<small style="background-color:[^"]*">\s*([^<]*?)\s*<\/small>/g, (_, n) => `<span class="aly">${n.trim()}</span>`);
   s = s.replace(/<small><small>([\s\S]*?)<\/small><\/small>/g, (_, t) => `<span class="${/^\s*יכוין/.test(t) ? 'kv' : 'ref'}">${t.trim()}</span>`);
+  // Notes of the book that are not needed in the app (the owner, 2026-12-22): on Friday, "כדי להשלים כל הסדרה שנים מקרא
+  // ואחד תרגום הצגנו תשלום כל הסדרה..." (the rest of the portion is brought here to finish it with its targum).
+  s = s.replace(/<span class="ref">\s*כדי להשלים כל הסדרה[^<]*<\/span>\s*(<br\s*\/?>\s*)?/g, '');
   s = s.replace(/<span style="font-size:110%;?">/g, '<span class="src">');
   // In the Bible parts, a plain span after the verse is its targum; elsewhere (Gemara, Zohar...) it is the text.
   s = s.replace(/<span style="font-size:\d+%;?">/g, TANACH.test(title) ? '<span class="tg">' : '<span class="src">');
