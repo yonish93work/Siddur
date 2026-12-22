@@ -35,8 +35,9 @@ function clean(raw, title) {
   s = s.replace(/<small style="background-color:[^"]*">\s*([^<]*?)\s*<\/small>/g, (_, n) => `<span class="aly">${n.trim()}</span>`);
   s = s.replace(/<small><small>([\s\S]*?)<\/small><\/small>/g, (_, t) => `<span class="${/^\s*יכוין/.test(t) ? 'kv' : 'ref'}">${t.trim()}</span>`);
   // Notes of the book that are not needed in the app (the owner, 2026-12-22): on Friday, "כדי להשלים כל הסדרה שנים מקרא
-  // ואחד תרגום הצגנו תשלום כל הסדרה..." (the rest of the portion is brought here to finish it with its targum).
-  s = s.replace(/<span class="ref">\s*כדי להשלים כל הסדרה[^<]*<\/span>\s*(<br\s*\/?>\s*)?/g, '');
+  // ואחד תרגום הצגנו תשלום כל הסדרה..." (the rest of the portion is brought here to finish it with its targum); on ליל שישי,
+  // "צרוף יהוה" (a kabbalistic name); at the end of the Friday haftarah, "אחר קריאת פרשת השבוע..." (what to say and learn next).
+  s = s.replace(/<span class="ref">\s*(כדי להשלים כל הסדרה|צרוף |אחר קריאת פרשת השבוע)[^<]*<\/span>\s*(<br\s*\/?>\s*)?/g, '');
   s = s.replace(/<span style="font-size:110%;?">/g, '<span class="src">');
   // In the Bible parts, a plain span after the verse is its targum; elsewhere (Gemara, Zohar...) it is the text.
   s = s.replace(/<span style="font-size:\d+%;?">/g, TANACH.test(title) ? '<span class="tg">' : '<span class="src">');
@@ -77,6 +78,14 @@ for (const [i, p] of parshiot.entries()) {
 }
 // The targum: first learn its words from the whole book, then put back the missing spaces (targum.mjs).
 await loadTargum();
+// A slip of the source: in מסעי the ליל שישי reading is copied again at the end of Thursday's מוסר ("מסעי ליל שישי תורה
+// צרוף..."), though it is in its own place too. It is cut off there (and the spans left open are closed).
+for (const b of books) for (const d of b.days) for (const p of d.parts) {
+  const cut = p.html.search(/\s*\S+ ליל שי[\u05B0-\u05C7]*שי תורה צרוף/);
+  if (cut < 0) continue;
+  p.html = p.html.slice(0, cut);
+  p.html += '</span>'.repeat(Math.max(0, (p.html.match(/<span/g) ?? []).length - (p.html.match(/<\/span>/g) ?? []).length));
+}
 for (const b of books) for (const d of b.days) for (const p of d.parts) learnTargum(p.html);
 for (const b of books) {
   for (const d of b.days) for (const p of d.parts) p.html = fixTargum(p.html);
