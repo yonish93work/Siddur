@@ -1,18 +1,20 @@
 // Automatic scrolling, for reading a long text without touching the screen (חק לישראל, the library).
-// autoScroll(home) gives the buttons: "גלילה" starts and stops, − and + change the speed (kept on the phone).
+// autoScroll(home) gives the buttons: "גלילה אוטומטית" starts and stops, − and + change the speed (kept on the phone).
 // It stops by itself at the end of the text and when the screen it was made in is left (home is no longer shown).
 // A finger on the screen holds it; when the finger lifts it goes on from there. The screen stays on while it scrolls.
 const SPEEDS = [10, 15, 22, 30, 40, 55, 75, 100, 135]; // pixels a second
 const KEY = 'autoscroll';
-const load = () => { try { return Math.min(SPEEDS.length - 1, Math.max(0, +(localStorage.getItem(KEY) ?? 3))); } catch { return 3; } };
+// Speed 1 at first (the owner's choice); the speed chosen last is kept on the phone.
+const load = () => { try { return Math.min(SPEEDS.length - 1, Math.max(0, +(localStorage.getItem(KEY) ?? 0))); } catch { return 0; } };
 const CSS = `
-.as { display: inline-flex; align-items: center; gap: 4px; }
-.as button { height: 30px; min-width: 30px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; font: 700 .82rem var(--sans); white-space: nowrap; }
+.as { display: flex; align-items: center; gap: 6px; width: 100%; } /* a row of its own: the big button, and when on, − speed + */
+.as .go { flex: 1; }
+.as button { height: 40px; min-width: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; font: 700 1rem var(--sans); white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .as .go[aria-pressed=true] { background: var(--navy, #13284a); color: var(--goldtext, #f3d27a); border-color: transparent; }
-.as .sp { padding: 0; width: 30px; }
+.as .sp { padding: 0; width: 40px; font-size: 1.25rem; }
 .as .sp, .as .lv { display: none; }
 .as.on .sp, .as.on .lv { display: inline-block; }
-.as .lv { min-width: 1.2em; text-align: center; font: 700 .8rem var(--sans); color: var(--muted, #6c5a45); }
+.as .lv { min-width: 1.3em; text-align: center; font: 700 1rem var(--sans); color: var(--muted, #6c5a45); }
 `;
 let styled = false, running = null; // only one at a time
 
@@ -26,7 +28,7 @@ export function autoScroll(home) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
   let level = load(), on = false, last = 0, carry = 0, hold = false, frame = 0, lock = null;
   const lv = el('span', { className: 'lv', textContent: String(level + 1), ariaLabel: 'מהירות' });
-  const go = el('button', { type: 'button', className: 'go', textContent: '⇣ גלילה', ariaPressed: 'false', title: 'גלילה אוטומטית', onclick: () => (on ? stop() : start()) });
+  const go = el('button', { type: 'button', className: 'go', textContent: '⇣ גלילה אוטומטית', ariaPressed: 'false', title: 'גלילה אוטומטית', onclick: () => (on ? stop() : start()) });
   const setLevel = d => () => { level = Math.min(SPEEDS.length - 1, Math.max(0, level + d)); lv.textContent = String(level + 1); try { localStorage.setItem(KEY, level); } catch { /* storage blocked */ } };
   const box = el('span', { className: 'as' }, go,
     el('button', { type: 'button', className: 'sp', textContent: '−', ariaLabel: 'לאט יותר', onclick: setLevel(-1) }), lv,

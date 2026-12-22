@@ -137,7 +137,7 @@ export async function renderLibrary(container, { back, open: openId } = {}) {
         el('h2', { className: 'lb-head', textContent: cat.name }),
         el('div', { className: 'lb-bar' }, el('label', { className: 'lb-part' }, cat.id === 'tehilim' ? 'פרק' : 'חלק', pick), el('label', { className: 'lb-chazan' }, 'חזן', chazanSel),
           el('div', { className: 'lb-nav' }, el('button', { type: 'button', ariaLabel: 'הקודם', title: 'הקודם', onclick: () => go(k - 1) }, '→', el('span', { className: 't', textContent: ' הקודם' })), el('button', { type: 'button', ariaLabel: 'הבא', title: 'הבא', onclick: () => go(k + 1) }, el('span', { className: 't', textContent: 'הבא ' }), '←')))),
-      el('section', { className: 'card lb-player' }, audio, el('div', { className: 'lb-row' }, who, autoScroll(pages), speed)),
+      el('section', { className: 'card lb-player' }, audio, el('div', { className: 'lb-row' }, who, speed), autoScroll(pages)),
       pages, credit);
     pick.onchange = () => go(+pick.value);
     chazanSel.onchange = () => { const s = store.get(); store.set({ ...s, chazan: chazanSel.value }); setAudio(); };
