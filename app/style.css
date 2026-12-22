@@ -45,6 +45,8 @@ html.dark {
   }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* No "pull down to refresh": a pull past the top would reload the app (the owner, 2026-12-22) */
+html, body { overscroll-behavior-y: none; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
 body.reading { overflow: hidden; }

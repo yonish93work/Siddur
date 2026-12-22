@@ -32,6 +32,10 @@ const $ = id => document.getElementById(id);
 const idx = pageIndex(pagesData.pages);
 const menu = buildMenu(idx);
 const SCREENS = ['home', 'calendar', 'browse', 'settings', 'torah'];
+// Where the user is (the tab, חק לישראל, an open prayer), kept for this visit only: when the page is reloaded (pulled down
+// on some phones, or a new version that installs itself) it opens there again and not on the home screen.
+const here = x => { try { sessionStorage.setItem('where', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('where') ?? '{}'), ...x })); } catch { /* storage blocked */ } };
+const wasHere = () => { try { return JSON.parse(sessionStorage.getItem('where') ?? 'null'); } catch { return null; } };
 
 // ---- settings, kept on the phone only
 // special = { date: 'YYYY-MM-DD', kind: 'avel' | 'chatan' | 'brit' }: a one-day change to the prayers (p. 68).
@@ -148,6 +152,7 @@ function loadResume() {
 function show(plan, startAt, resume, book) {
   const ix = book?.idx ?? idx;
   readerOpen = true;
+  here({ reader: true });
   for (const s of SCREENS) $(s).hidden = true;
   $('nav').hidden = true;
   openReader(plan, {
@@ -208,6 +213,7 @@ function leaveReader() {
   if (!readerOpen) return;
   $('r-panel').hidden = true;
   readerOpen = false;
+  here({ reader: false });
   closeReader();
   go(tab, true);
   offerUpdate();
@@ -747,6 +753,7 @@ function renderSettings() {
 // render: draw the tab another way (openChok: חק לישראל instead of the Torah reading)
 function go(name, keepScroll = false, render) {
   tab = name;
+  here({ tab: name, chok: false });
   for (const s of SCREENS) $(s).hidden = s !== name;
   $('nav').hidden = false;
   for (const b of $('nav').children) b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
@@ -759,6 +766,7 @@ function go(name, keepScroll = false, render) {
 // The "תורה ולימוד" tab: the Torah reading (app/torah), and under it the shelf of the library (app/library). Prayers are
 // found in the table of contents; the library is for learning (the owner's wish, 2026-12-17).
 function openLibrary(atShelf = false) {
+  here({ chok: false });
   const back = () => { openLibrary(true); };
   const chok = chokScreen;
   const shelf = () => libraryShelf(id => { renderLibrary($('torah'), { open: id, back }); scrollTo(0, 0); }, { chok });
@@ -766,6 +774,7 @@ function openLibrary(atShelf = false) {
 }
 // חק לישראל (app/chok), in the "תורה ולימוד" tab; its back button returns to the Torah reading.
 function chokScreen() {
+  here({ chok: true });
   renderChok($('torah'), { il: settings.il, back: () => { openLibrary(); scrollTo(0, 0); } });
   scrollTo(0, 0);
 }
@@ -812,7 +821,14 @@ function setupUpdates() {
 
 // Drawn icons in the bottom bar.
 for (const [b, key] of [...$('nav').children].map((b, k) => [b, ['book', 'scroll', 'limud', 'calendar', 'gear'][k]])) b.querySelector('.ni').innerHTML = ICONS[key];
-go('home');
+// After a reload: back to the same place (the prayer at the page it was at, for a few hours: loadResume).
+{
+  const was = wasHere(), r = was?.reader && loadResume();
+  const t = SCREENS.includes(was?.tab) ? was.tab : 'home';
+  if (was?.chok && t === 'torah') openChok();
+  else go(t);
+  if (r) reopen(r);
+}
 setupUpdates();
 chooseNusach();
 
