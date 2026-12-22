@@ -28,6 +28,7 @@ cpSync(at("node_modules", "@fontsource", "heebo", "LICENSE"), join(DIST, "fonts"
 cpSync(at('source', 'siddur.pdf'), join(DIST, 'siddur.pdf'));
 // The Torah-reading fonts (Culmus: Keter YG and Stam Sefarad, GPL with the font exception).
 cpSync(at('app', 'torah', 'fonts'), join(DIST, 'fonts', 'torah'), { recursive: true });
+cpSync(at('app', 'chok', 'fonts'), join(DIST, 'fonts', 'chok'), { recursive: true });
 // The Torah-reading data (app/torah), copied from data/torah.
 if (existsSync(at('data', 'torah'))) cpSync(at('data', 'torah'), join(DIST, 'torah'), { recursive: true });
 // חק לישראל (app/chok), copied from data/chok (tools/chok/import.mjs); saved on the phone only when read.

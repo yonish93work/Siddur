@@ -1,0 +1,5 @@
+Shlomo / Shlomo Bold (the text of חק לישראל in the app)
+Copyright (c) 1997-2007, SIL International (http://www.sil.org/), with Reserved Font Names "SIL" and "Ezra".
+Copyright (c) 2010-2011, additional Copyright Holder Shlomo Orbach, with additional Reserved Font Name Shlomo.
+This Font Software is licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+Downloaded from the Open Siddur font collection (github.com/aharonium/fonts), 2026-12-22.
