@@ -26,7 +26,7 @@ function el(tag, props = {}, ...kids) {
 
 export function autoScroll(home) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
-  let level = load(), on = false, last = 0, carry = 0, hold = false, frame = 0, lock = null;
+  let level = load(), on = false, last = 0, pos = null, hold = false, frame = 0, lock = null;
   const lv = el('span', { className: 'lv', textContent: String(level + 1), ariaLabel: 'מהירות' });
   const go = el('button', { type: 'button', className: 'go', textContent: '⇣ גלילה אוטומטית', ariaPressed: 'false', title: 'גלילה אוטומטית', onclick: () => (on ? stop() : start()) });
   const setLevel = d => () => { level = Math.min(SPEEDS.length - 1, Math.max(0, level + d)); lv.textContent = String(level + 1); try { localStorage.setItem(KEY, level); } catch { /* storage blocked */ } };
@@ -34,15 +34,17 @@ export function autoScroll(home) {
     el('button', { type: 'button', className: 'sp', textContent: '−', ariaLabel: 'לאט יותר', onclick: setLevel(-1) }), lv,
     el('button', { type: 'button', className: 'sp', textContent: '+', ariaLabel: 'מהר יותר', onclick: setLevel(1) }));
 
-  const down = () => { hold = true; }, up = () => { hold = false; last = 0; };
+  const down = () => { hold = true; }, up = () => { hold = false; last = 0; pos = null; };
   function tick(t) {
     frame = 0;
     if (!on) return;
     if (!home.isConnected || home.offsetParent === null) { stop(); return; } // the screen was left
     if (last && !hold) {
-      carry += SPEEDS[level] * Math.min(t - last, 100) / 1000;
-      const px = Math.floor(carry);
-      if (px) { carry -= px; scrollBy({ top: px, behavior: 'instant' }); }
+      // Smooth: the place is kept as a fraction and set on every frame, so the phone moves it by its own fine pixels
+      // (a third of a pixel on most phones) and not a whole pixel now and then.
+      if (pos === null || Math.abs(scrollY - pos) > 3) pos = scrollY; // the user moved the page
+      pos += SPEEDS[level] * Math.min(t - last, 100) / 1000;
+      scrollTo({ top: pos, behavior: 'instant' });
       if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) { stop(); return; } // the end
     }
     last = t;
@@ -50,7 +52,7 @@ export function autoScroll(home) {
   }
   function start() {
     running?.();
-    on = true; last = 0; carry = 0; running = stop;
+    on = true; last = 0; pos = null; running = stop;
     go.ariaPressed = 'true'; box.classList.add('on');
     addEventListener('touchstart', down, { passive: true }); addEventListener('touchend', up); addEventListener('touchcancel', up);
     navigator.wakeLock?.request('screen').then(l => { if (on) lock = l; else l.release(); }, () => {});

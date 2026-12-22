@@ -68,6 +68,11 @@ const CSS = `
 .ch-no-tg .tg, .ch-no-cm .cm, .ch-no-kv .kv { display: none; }
 /* a hidden commentary leaves no empty lines behind it (the line breaks before it still part the passages) */
 .ch-no-cm .cm + br, .ch-no-cm .cm + br + br { display: none; }
+/* at the end of the day's reading: on to the next day (and back) */
+.ch-next { display: flex; gap: 8px; }
+.ch-next button { min-height: 52px; border-radius: 14px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; font: 700 1rem var(--sans); padding: 8px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.ch-next .nx { flex: 1; background: var(--navy, #13284a); color: var(--goldtext, #f3d27a); border-color: transparent; }
+.ch-next small { display: block; font-weight: 500; font-size: .78rem; opacity: .8; }
 .ch-note { font: 400 .78rem var(--sans); color: var(--muted, #6c5a45); text-align: center; margin: 8px 0 0; }
 html.dark .ch-text, html.dark .ch-text .src { color: var(--ink); } html.dark .ch-text .tg { color: var(--muted); } html.dark .ch-text .cm { color: var(--ink); background: var(--soft); }
 `;
@@ -94,6 +99,7 @@ export async function renderChok(container, { il = true, back } = {}) {
   const days = el('div', { className: 'ch-chips', role: 'group', ariaLabel: 'יום' });
   const parts = el('div', { className: 'ch-chips', role: 'group', ariaLabel: 'נושא' });
   const text = el('div', { className: 'stack', style: 'gap:12px' });
+  const nav = el('div', { className: 'ch-next' });
   const look = () => {
     text.classList.toggle('ch-no-tg', !st.tg); text.classList.toggle('ch-no-cm', !st.cm); text.classList.toggle('ch-no-kv', !st.kv);
     text.style.setProperty('--chs', st.size); store.set(st);
@@ -109,7 +115,7 @@ export async function renderChok(container, { il = true, back } = {}) {
       el('div', { className: 'ch-bar' }, back ? el('button', { type: 'button', className: 'btn', textContent: '→ לקריאת התורה', onclick: back }) : '', el('span', { style: 'display:flex;gap:8px' }, pick, toToday)),
       days),
     el('div', { className: 'ch-sticky' }, parts, opts, autoScroll(text)),
-    text, credit);
+    text, nav, credit);
   look();
 
   const cache = new Map();
@@ -119,6 +125,7 @@ export async function renderChok(container, { il = true, back } = {}) {
     text.replaceChildren(el('p', { className: 'sub', textContent: 'טוען…' }));
     let book;
     try { book = cache.get(cur.id) ?? await json(`chok/${cur.id}.json`); cache.set(cur.id, book); } catch { text.replaceChildren(el('p', { className: 'err', textContent: 'טעינת הפרשה נכשלה. צריך חיבור לאינטרנט בפעם הראשונה שפותחים אותה.' })); return; }
+    if (cur.slot === -1) cur.slot = dayOf(book.days.at(-1).name); // the last day of the portion (coming back from the next one)
     const day = book.days.find(d => dayOf(d.name) === cur.slot) ?? book.days[0];
     sub.textContent = `פרשת ${meta.name.replace(/־/g, ' ')} · ${cur.slot === 5 ? 'ליל שישי' : `יום ${DAYS[cur.slot]}`}`;
     days.replaceChildren(...book.days.map(d => {
@@ -132,6 +139,18 @@ export async function renderChok(container, { il = true, back } = {}) {
     });
     parts.replaceChildren(...day.parts.map((p, i) => el('button', { type: 'button', textContent: p.title.split(' · ')[0].split(' ')[0], onclick: () => secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' }) })));
     text.replaceChildren(...secs);
+    // At the end of the reading: the next day, and after שישי the first day of the next portion (the owner, 2026-12-22).
+    const slots = book.days.map(d => dayOf(d.name)), at = Math.max(0, slots.indexOf(cur.slot)), k = list.findIndex(p => p.id === cur.id);
+    const dayName = s => (s === 5 ? 'ליל שישי' : `יום ${DAYS[s]}`);
+    const portion = p => `פרשת ${p.name.replace(/־/g, ' ')}`;
+    const goTo = to => async () => { cur = to; await show(); scrollTo({ top: 0, behavior: 'instant' }); };
+    const next = at < slots.length - 1 ? { to: { id: cur.id, slot: slots[at + 1] }, label: dayName(slots[at + 1]), more: '' }
+      : list[k + 1] && { to: { id: list[k + 1].id, slot: 0 }, label: dayName(0), more: portion(list[k + 1]) };
+    const prev = at > 0 ? { to: { id: cur.id, slot: slots[at - 1] }, label: dayName(slots[at - 1]) }
+      : list[k - 1] && { to: { id: list[k - 1].id, slot: -1 }, label: portion(list[k - 1]) };
+    nav.replaceChildren(
+      prev ? el('button', { type: 'button', onclick: goTo(prev.to), ariaLabel: `הקודם: ${prev.label}` }, `→ ${prev.label}`) : '',
+      next ? el('button', { type: 'button', className: 'nx', onclick: goTo(next.to) }, `ליום הבא: ${next.label} ←`, next.more ? el('small', { textContent: next.more }) : '') : '');
   }
   await show();
 }
