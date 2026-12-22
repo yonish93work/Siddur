@@ -49,3 +49,20 @@ test('the targum: no words stuck together (the spaces lost in the source were pu
   const v = read('12.json').days[2].parts[0].html.normalize('NFC'); // the same order of vowel marks on both sides
   for (const w of ['עָלַי רָחֵל', 'בְּעוֹד כְּרוּבָא', 'וּקְבָרִתַּהּ תַּמָּן', 'בֵּית לָחֶם']) assert.ok(v.includes(w.normalize('NFC')), w);
 });
+
+test('the verses between the parts (app/chok/between.js): every part of the book has its kind, in the right order', async () => {
+  const { kindOf, between } = await import('../app/chok/between.js');
+  for (const p of list) for (const d of read(`${p.id}.json`).days) {
+    const titles = d.parts.map(x => x.title);
+    // the Torah first (on the Fridays of נצבים, וילך, האזינו and וזאת הברכה the book has no Torah: the Mishnah first)
+    assert.ok(kindOf(titles[0]) === 'torah' || (d.name.endsWith('יום שישי') && kindOf(titles[0]) === 'mishna'), `${p.name} ${d.name}`);
+    for (const t of titles) if (/^(נביאים|הפטרת|כתובים|משנה|גמרא)/.test(t)) assert.ok(kindOf(t), t);
+    assert.match(between(titles, 0)[0].label, /^פתיחה ל(תורה|משנה)$/);
+  }
+  const day = ['תורה', 'נביאים · מלכים א · פרק ב', 'כתובים · משלי · פרק יא', 'משנה יבמות פרק יב', 'גמרא יבמות', 'זוהר', 'הלכה פסוקה', 'מוסר'];
+  assert.deepEqual(between(day, 2).map(v => v.label), ['חתימה לנביאים', 'פתיחה לכתובים']);
+  assert.match(between(day, 2)[1].text, /^אַשְׁרֵי אָדָם/); // משלי
+  assert.match(between(['תורה', 'נביאים', 'כתובים · תהילים · פרק ה'], 2)[1].text, /^לְכוּ נְרַנְּנָה/); // תהלים
+  assert.deepEqual(between(day, 4).map(v => v.label), ['חתימה למשנה', 'פתיחה לגמרא והלכה']);
+  assert.deepEqual(between(day, 5), []); // after the Gemara: nothing
+});

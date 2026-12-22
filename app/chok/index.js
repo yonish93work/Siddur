@@ -4,6 +4,7 @@
 // data/chok by tools/chok/import.mjs. Each portion is saved on the phone the first time it is opened (sw.js).
 import { HDate, Sedra, Locale } from '@hebcal/core';
 import { autoScroll } from '../autoscroll.js';
+import { between } from './between.js';
 
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
@@ -73,6 +74,13 @@ const CSS = `
 .ch-next button { min-height: 52px; border-radius: 14px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; font: 700 1rem var(--sans); padding: 8px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .ch-next .nx { flex: 1; background: var(--navy, #13284a); color: var(--goldtext, #f3d27a); border-color: transparent; }
 .ch-next small { display: block; font-weight: 500; font-size: .78rem; opacity: .8; }
+/* the verses said between the parts (app/chok/between.js): smaller, between the cards */
+.ch-mid { padding: 2px 14px; text-align: center; font-family: "Shlomo", "Frank Ruhl Libre", serif; font-size: calc(.98rem * var(--chs, 1)); line-height: 1.8; color: #4a3c2a; }
+.ch-mid b { display: block; font: 700 .72rem var(--sans); color: var(--gold-dark, #9a7428); margin-top: 4px; }
+.ch-mid p { margin: 0 0 4px; }
+.ch-mid small { font: 500 .7em var(--sans); color: var(--muted, #6c5a45); }
+.ch-no-mid .ch-mid { display: none; }
+html.dark .ch-mid { color: var(--muted); }
 .ch-note { font: 400 .78rem var(--sans); color: var(--muted, #6c5a45); text-align: center; margin: 8px 0 0; }
 html.dark .ch-text, html.dark .ch-text .src { color: var(--ink); } html.dark .ch-text .tg { color: var(--muted); } html.dark .ch-text .cm { color: var(--ink); background: var(--soft); }
 `;
@@ -81,7 +89,7 @@ let styled = false, index = null;
 // back: returns to the Torah reading and the library.
 export async function renderChok(container, { il = true, back } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
-  const st = { tg: true, cm: true, kv: false, size: 1, ...store.get() };
+  const st = { tg: true, cm: true, kv: false, mid: true, size: 1, ...store.get() };
   const sub = el('p', { className: 'sub', textContent: 'הלימוד היומי לפי פרשת השבוע' });
   const hero = el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'חק לישראל' }), sub);
   const body = el('div', { className: 'stack lift', style: 'gap:12px' }, el('p', { className: 'sub', textContent: 'טוען…' }));
@@ -101,12 +109,12 @@ export async function renderChok(container, { il = true, back } = {}) {
   const text = el('div', { className: 'stack', style: 'gap:12px' });
   const nav = el('div', { className: 'ch-next' });
   const look = () => {
-    text.classList.toggle('ch-no-tg', !st.tg); text.classList.toggle('ch-no-cm', !st.cm); text.classList.toggle('ch-no-kv', !st.kv);
+    text.classList.toggle('ch-no-tg', !st.tg); text.classList.toggle('ch-no-cm', !st.cm); text.classList.toggle('ch-no-kv', !st.kv); text.classList.toggle('ch-no-mid', !st.mid);
     text.style.setProperty('--chs', st.size); store.set(st);
   };
   const toggle = (k, name) => { const c = el('input', { type: 'checkbox', checked: st[k], onchange: () => { st[k] = c.checked; look(); } }); return el('label', {}, c, name); };
   const size = d => () => { st.size = Math.min(1.8, Math.max(.8, Math.round((st.size + d) * 10) / 10)); look(); };
-  const opts = el('div', { className: 'ch-opts' }, toggle('tg', 'תרגום'), toggle('cm', 'פירושים'), toggle('kv', 'כוונות'),
+  const opts = el('div', { className: 'ch-opts' }, toggle('tg', 'תרגום'), toggle('cm', 'פירושים'), toggle('kv', 'כוונות'), toggle('mid', 'פסוקים בין החלקים'),
     el('span', { className: 'sz' }, el('button', { type: 'button', textContent: 'א-', ariaLabel: 'אות קטנה', onclick: size(-.1) }), el('button', { type: 'button', textContent: 'א+', ariaLabel: 'אות גדולה', onclick: size(.1) })));
   const credit = el('p', { className: 'ch-note' }, 'מקור הטקסט: ספר חק לישראל, מתוך ספריית ', el('a', { href: 'https://www.otzaria.org', target: '_blank', rel: 'noopener', textContent: 'אוצריא' }),
     ' (על בסיס מאגר "תורת אמת", CC BY-NC-SA). לשימוש חינמי בלבד.');
@@ -138,7 +146,15 @@ export async function renderChok(container, { il = true, back } = {}) {
       return el('section', { className: 'card ch-part', id: `ch-${i}` }, el('h2', { textContent: p.title }), box);
     });
     parts.replaceChildren(...day.parts.map((p, i) => el('button', { type: 'button', textContent: p.title.split(' · ')[0].split(' ')[0], onclick: () => secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' }) })));
-    text.replaceChildren(...secs);
+    // Between the parts, the Yemenite openings and closings (the sources in parentheses, smaller).
+    const titles = day.parts.map(p => p.title);
+    const mid = i => {
+      const v = between(titles, i);
+      if (!v.length) return [];
+      return [el('div', { className: 'ch-mid' }, ...v.flatMap(({ label, text: t }) => [el('b', { textContent: label }),
+        el('p', {}, ...t.split(/(\([^)]*\))/).map(x => (x.startsWith('(') ? el('small', { textContent: x }) : x)))]))];
+    };
+    text.replaceChildren(...secs.flatMap((sec, i) => [...mid(i), sec]), ...mid(secs.length));
     // At the end of the reading: the next day, and after שישי the first day of the next portion (the owner, 2026-12-22).
     const slots = book.days.map(d => dayOf(d.name)), at = Math.max(0, slots.indexOf(cur.slot)), k = list.findIndex(p => p.id === cur.id);
     const dayName = s => (s === 5 ? 'ליל שישי' : `יום ${DAYS[s]}`);
