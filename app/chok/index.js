@@ -3,6 +3,7 @@
 // The text is from the "אוצריא" library (based on "תורת אמת", CC BY-NC-SA: free, not for sale, with credit), copied to
 // data/chok by tools/chok/import.mjs. Each portion is saved on the phone the first time it is opened (sw.js).
 import { HDate, Sedra, Locale } from '@hebcal/core';
+import { autoScroll } from '../autoscroll.js';
 
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
@@ -99,7 +100,7 @@ export async function renderChok(container, { il = true, back } = {}) {
   };
   const toggle = (k, name) => { const c = el('input', { type: 'checkbox', checked: st[k], onchange: () => { st[k] = c.checked; look(); } }); return el('label', {}, c, name); };
   const size = d => () => { st.size = Math.min(1.8, Math.max(.8, Math.round((st.size + d) * 10) / 10)); look(); };
-  const opts = el('div', { className: 'ch-opts' }, toggle('tg', 'תרגום'), toggle('cm', 'פירושים'), toggle('kv', 'כוונות'),
+  const opts = el('div', { className: 'ch-opts' }, autoScroll(text), toggle('tg', 'תרגום'), toggle('cm', 'פירושים'), toggle('kv', 'כוונות'),
     el('span', { className: 'sz' }, el('button', { type: 'button', textContent: 'א-', ariaLabel: 'אות קטנה', onclick: size(-.1) }), el('button', { type: 'button', textContent: 'א+', ariaLabel: 'אות גדולה', onclick: size(.1) })));
   const credit = el('p', { className: 'ch-note' }, 'מקור הטקסט: ספר חק לישראל, מתוך ספריית ', el('a', { href: 'https://www.otzaria.org', target: '_blank', rel: 'noopener', textContent: 'אוצריא' }),
     ' (על בסיס מאגר "תורת אמת", CC BY-NC-SA). לשימוש חינמי בלבד.');

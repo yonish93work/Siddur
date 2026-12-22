@@ -1,0 +1,66 @@
+// Automatic scrolling, for reading a long text without touching the screen (חק לישראל, the library).
+// autoScroll(home) gives the buttons: "גלילה" starts and stops, − and + change the speed (kept on the phone).
+// It stops by itself at the end of the text and when the screen it was made in is left (home is no longer shown).
+// A finger on the screen holds it; when the finger lifts it goes on from there. The screen stays on while it scrolls.
+const SPEEDS = [10, 15, 22, 30, 40, 55, 75, 100, 135]; // pixels a second
+const KEY = 'autoscroll';
+const load = () => { try { return Math.min(SPEEDS.length - 1, Math.max(0, +(localStorage.getItem(KEY) ?? 3))); } catch { return 3; } };
+const CSS = `
+.as { display: inline-flex; align-items: center; gap: 4px; }
+.as button { height: 30px; min-width: 30px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line, #e3d6bb); background: var(--card, #fff); color: inherit; font: 700 .82rem var(--sans); white-space: nowrap; }
+.as .go[aria-pressed=true] { background: var(--navy, #13284a); color: var(--goldtext, #f3d27a); border-color: transparent; }
+.as .sp { padding: 0; width: 30px; }
+.as .sp, .as .lv { display: none; }
+.as.on .sp, .as.on .lv { display: inline-block; }
+.as .lv { min-width: 1.2em; text-align: center; font: 700 .8rem var(--sans); color: var(--muted, #6c5a45); }
+`;
+let styled = false, running = null; // only one at a time
+
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+}
+
+export function autoScroll(home) {
+  if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
+  let level = load(), on = false, last = 0, carry = 0, hold = false, frame = 0, lock = null;
+  const lv = el('span', { className: 'lv', textContent: String(level + 1), ariaLabel: 'מהירות' });
+  const go = el('button', { type: 'button', className: 'go', textContent: '⇣ גלילה', ariaPressed: 'false', title: 'גלילה אוטומטית', onclick: () => (on ? stop() : start()) });
+  const setLevel = d => () => { level = Math.min(SPEEDS.length - 1, Math.max(0, level + d)); lv.textContent = String(level + 1); try { localStorage.setItem(KEY, level); } catch { /* storage blocked */ } };
+  const box = el('span', { className: 'as' }, go,
+    el('button', { type: 'button', className: 'sp', textContent: '−', ariaLabel: 'לאט יותר', onclick: setLevel(-1) }), lv,
+    el('button', { type: 'button', className: 'sp', textContent: '+', ariaLabel: 'מהר יותר', onclick: setLevel(1) }));
+
+  const down = () => { hold = true; }, up = () => { hold = false; last = 0; };
+  function tick(t) {
+    frame = 0;
+    if (!on) return;
+    if (!home.isConnected || home.offsetParent === null) { stop(); return; } // the screen was left
+    if (last && !hold) {
+      carry += SPEEDS[level] * Math.min(t - last, 100) / 1000;
+      const px = Math.floor(carry);
+      if (px) { carry -= px; scrollBy({ top: px, behavior: 'instant' }); }
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) { stop(); return; } // the end
+    }
+    last = t;
+    frame = requestAnimationFrame(tick);
+  }
+  function start() {
+    running?.();
+    on = true; last = 0; carry = 0; running = stop;
+    go.ariaPressed = 'true'; box.classList.add('on');
+    addEventListener('touchstart', down, { passive: true }); addEventListener('touchend', up); addEventListener('touchcancel', up);
+    navigator.wakeLock?.request('screen').then(l => { if (on) lock = l; else l.release(); }, () => {});
+    frame = requestAnimationFrame(tick);
+  }
+  function stop() {
+    on = false; if (running === stop) running = null;
+    go.ariaPressed = 'false'; box.classList.remove('on');
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    removeEventListener('touchstart', down); removeEventListener('touchend', up); removeEventListener('touchcancel', up);
+    lock?.release?.().catch(() => {}); lock = null;
+  }
+  return box;
+}
