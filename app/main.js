@@ -19,6 +19,7 @@ import { SIDDURIM, host } from './siddurim.js';
 import { renderTorah } from './torah/index.js';
 import { sendToUs, details, channels } from './contact.js';
 import { renderLibrary, libraryShelf } from './library/index.js';
+import { renderChok } from './chok/index.js';
 import { openMinhagane } from './minhagane.js';
 import './tichlal/index.js'; // the Tichlal (נוסח בלדי). To take it out of the app: delete this line and the folder app/tichlal.
 // סידור רינת ישראל (נוסח ספרד) is set aside for now (the owner, 2026-12-15: Yemenite siddurim only at first). It is all
@@ -758,8 +759,9 @@ function go(name, keepScroll = false) {
 // found in the table of contents; the library is for learning (the owner's wish, 2026-12-17).
 function openLibrary(atShelf = false) {
   const back = () => { openLibrary(true); };
-  const shelf = () => libraryShelf(id => { renderLibrary($('torah'), { open: id, back }); scrollTo(0, 0); });
-  renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami', shelf, atShelf });
+  const chok = () => { renderChok($('torah'), { il: settings.il, back: () => { openLibrary(); scrollTo(0, 0); } }); scrollTo(0, 0); };
+  const shelf = () => libraryShelf(id => { renderLibrary($('torah'), { open: id, back }); scrollTo(0, 0); }, { chok });
+  renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami', shelf, atShelf, chok });
 }
 const TORAH_FROM_SITE = false;
 $('nav').onclick = e => {

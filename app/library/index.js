@@ -77,13 +77,15 @@ const categories = ix => new Map(ORDER.map(k => [k, k === 'tehilim' ? { id: 'teh
 const count = c => `${c.items.length} ${c.id === 'tehilim' ? 'פרקים' : 'חלקים'}`;
 
 // The shelf under the Torah reading: every category of the library, in its group. onOpen(id) opens one.
-export async function libraryShelf(onOpen) {
+// chok: opens חק לישראל (app/chok), shown first, as the daily learning
+export async function libraryShelf(onOpen, { chok } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
   let cats;
   try { cats = categories(await loadIndex()); } catch { return el('p', { className: 'err', textContent: 'טעינת הספרייה נכשלה.' }); }
   return el('section', { className: 'card lb-shelf', id: 'lb-shelf' },
     el('h2', { className: 'gold-ink', textContent: 'עוד ללימוד ולהאזנה' }),
     el('p', { className: 'sub', style: 'margin:0', textContent: 'דפים והקלטות של חזנים תימנים, באדיבות "מן חקנא"' }),
+    chok ? [el('h3', { textContent: 'לימוד יומי' }), el('div', { className: 'lb-cats' }, el('button', { type: 'button', onclick: chok }, 'חק לישראל של היום', el('small', { textContent: 'תורה, נביאים, כתובים, משנה, גמרא, זוהר, הלכה ומוסר' })))] : '',
     GROUPS.flatMap(g => [
       el('h3', { textContent: g.name }),
       g.listen ? el('p', { className: 'lb-hint', textContent: 'ללימוד הניגון. כדי להתפלל: "תפילה" או "תוכן העניינים".' }) : '',

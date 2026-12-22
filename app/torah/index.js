@@ -123,11 +123,14 @@ let styled = false;
 // division: how the portion is divided into aliyot. 'baladi' = בסת"י (the Baladi custom), 'shami' = as in the
 // Chumash (the Shami custom). The first time, it follows the nusach chosen in the app.
 // shelf: makes the shelf of the library (app/library), shown under the reading; atShelf: open the screen there
-export async function renderTorah(container, { il = true, division = 'baladi', shelf, atShelf = false } = {}) {
+// chok: opens חק לישראל (app/chok)
+export async function renderTorah(container, { il = true, division = 'baladi', shelf, atShelf = false, chok } = {}) {
   if (!styled) { document.head.append(el('style', { textContent: CSS })); styled = true; }
   const hero = el('header', { className: 'hero tr-hero' }, el('h1', { className: 'gold', textContent: 'קריאת התורה' }), el('p', { className: 'sub', textContent: 'תיקון קוראים והקלטות של חזנים תימנים' }),
     // down to the library of "מן חקנא" under the reading: Tehillim, Pirkei Avot, the Megillot, piyyutim (app/library)
-    shelf ? el('button', { type: 'button', className: 'btn', style: 'margin-top:10px', textContent: 'תהלים, מגילות, פיוטים ועוד ↓', onclick: () => toShelf() }) : '');
+    el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px' },
+      chok ? el('button', { type: 'button', className: 'btn primary', textContent: 'חק לישראל של היום', onclick: chok }) : '',
+      shelf ? el('button', { type: 'button', className: 'btn', textContent: 'תהלים, מגילות, פיוטים ועוד ↓', onclick: () => toShelf() }) : ''));
   // outside the reading area, so the player that stays on top while reading stops before it
   const shelfBox = el('div', { className: 'stack tr-shelf', style: 'margin-top:12px' });
   const toShelf = (smooth = true) => shelfBox.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
@@ -172,6 +175,7 @@ export async function renderTorah(container, { il = true, division = 'baladi', s
   const scroll = el('div', { className: `tr-scroll${st.stops ? ' tr-stops' : ''}`, style: `font-size:${st.size}rem` });
 
   side.append(
+    chok ? el('button', { type: 'button', className: 'tr-small tr-back', textContent: 'חק לישראל של היום', onclick: chok }) : '',
     shelf ? el('button', { type: 'button', className: 'tr-small tr-back', textContent: 'תהלים, מגילות ועוד ↓', onclick: () => toShelf() }) : '',
     el('section', { className: 'card' },
       el('div', { className: 'tr-bar' }, el('label', {}, 'פרשה', pick), el('label', {}, 'חזן', chazanSel)),
