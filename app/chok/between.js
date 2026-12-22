@@ -1,6 +1,6 @@
 // חק לישראל: the verses that Yemenites say between one part of the learning and the next (an opening before a part,
 // a closing after it). The text is as the owner sent it (2026-12-22). Shown between the parts, smaller, and can be
-// hidden in the options ("פסוקים בין החלקים").
+// hidden in the options ("פסוקים בין החלקים"). The sources in parentheses are not shown (the owner, 2026-12-22).
 
 const OPEN = {
   torah: ['פתיחה לתורה', 'תּוֹרָה צִוָּה לָנוּ מֹשֶׁה מוֹרָשָׁה קְהִלַּת יַעֲקֹב (דברים ל"ג, ד\'). וְזֹאת הַתּוֹרָה אֲשֶׁר שָׂם מֹשֶׁה לִפְנֵי בְּנֵי יִשְׂרָאֵל (דברים ד\', מ"ד). כִּי לֶקַח טוֹב נָתַתִּי לָכֶם תּוֹרָתִי אַל תַּעֲזֹבוּ (משלי ד\', ב\').'],

@@ -78,7 +78,6 @@ const CSS = `
 .ch-mid { padding: 2px 14px; text-align: center; font-family: "Shlomo", "Frank Ruhl Libre", serif; font-size: calc(.98rem * var(--chs, 1)); line-height: 1.8; color: #4a3c2a; }
 .ch-mid b { display: block; font: 700 .72rem var(--sans); color: var(--gold-dark, #9a7428); margin-top: 4px; }
 .ch-mid p { margin: 0 0 4px; }
-.ch-mid small { font: 500 .7em var(--sans); color: var(--muted, #6c5a45); }
 .ch-no-mid .ch-mid { display: none; }
 html.dark .ch-mid { color: var(--muted); }
 .ch-note { font: 400 .78rem var(--sans); color: var(--muted, #6c5a45); text-align: center; margin: 8px 0 0; }
@@ -146,13 +145,13 @@ export async function renderChok(container, { il = true, back } = {}) {
       return el('section', { className: 'card ch-part', id: `ch-${i}` }, el('h2', { textContent: p.title }), box);
     });
     parts.replaceChildren(...day.parts.map((p, i) => el('button', { type: 'button', textContent: p.title.split(' · ')[0].split(' ')[0], onclick: () => secs[i].scrollIntoView({ behavior: 'smooth', block: 'start' }) })));
-    // Between the parts, the Yemenite openings and closings (the sources in parentheses, smaller).
+    // Between the parts, the Yemenite openings and closings.
     const titles = day.parts.map(p => p.title);
     const mid = i => {
       const v = between(titles, i);
       if (!v.length) return [];
       return [el('div', { className: 'ch-mid' }, ...v.flatMap(({ label, text: t }) => [el('b', { textContent: label }),
-        el('p', {}, ...t.split(/(\([^)]*\))/).map(x => (x.startsWith('(') ? el('small', { textContent: x }) : x)))]))];
+        el('p', { textContent: t.replace(/\s*\([^)]*\)/g, '') })]))]; // the verse alone, without its source (the owner, 2026-12-22)
     };
     text.replaceChildren(...secs.flatMap((sec, i) => [...mid(i), sec]), ...mid(secs.length));
     // At the end of the reading: the next day, and after שישי the first day of the next portion (the owner, 2026-12-22).
