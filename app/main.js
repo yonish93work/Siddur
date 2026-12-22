@@ -419,7 +419,7 @@ function tiles(hd, part) {
     limud: () => tile('לימוד', 'limud', () => openGroup('לימוד'), 'לימוד: שיר השירים, פרקי אבות, משלי ועוד'),
     chaim: () => tile('מעגל החיים', 'chaim', () => openGroup('מעגל החיים'), 'מעגל החיים: ברית מילה, פדיון הבן, נישואין ועוד'),
     compass: () => tile('מצפן לכותל', 'compass', openCompass),
-    all: () => tile('כל התפילות', 'book', () => go('browse'), 'כל התפילות: תוכן העניינים'),
+    chok: () => tile('חק לישראל', 'book', openChok, 'חק לישראל: הלימוד של היום'),
   };
   const own = k => { const open = alt()?.tile(k, todayInfo()); const t = open && (TILES[k] ?? { limud: [, 'limud', 'לימוד'], chaim: [, 'chaim', 'מעגל החיים'] }[k]); return t ? tile(t[2], t[1], open) : null; };
   const list = quickTiles(hd, part, opts()).map(k => own(k) ?? (make[k] ? make[k]() : fromMenu(TILES[k]))).filter(Boolean);
@@ -661,7 +661,7 @@ function renderBrowse() {
     none.hidden = !q || found > 0;
   };
   $('browse').replaceChildren(
-    el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'תוכן העניינים' }), el('p', { className: 'sub', textContent: 'כל חלקי הסידור, לפי הסדר שבעמוד 3' })),
+    el('header', { className: 'hero' }, el('h1', { className: 'gold', textContent: 'כל התפילות' }), el('p', { className: 'sub', textContent: 'תוכן העניינים: כל חלקי הסידור, לפי הסדר שבעמוד 3' })),
     el('div', { className: 'stack lift', style: 'gap:12px' }, searchBox, none, ...groups, form));
 }
 
@@ -744,13 +744,14 @@ function renderSettings() {
 }
 
 // ---- navigation
-function go(name, keepScroll = false) {
+// render: draw the tab another way (openChok: חק לישראל instead of the Torah reading)
+function go(name, keepScroll = false, render) {
   tab = name;
   for (const s of SCREENS) $(s).hidden = s !== name;
   $('nav').hidden = false;
   for (const b of $('nav').children) b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   updateSky();
-  ({ home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => openLibrary() })[name]();
+  (render ?? { home: renderHome, calendar: renderCalendar, browse: renderBrowse, settings: renderSettings, torah: () => openLibrary() }[name])();
   if (!keepScroll) scrollTo(0, 0);
 }
 // The "קריאת התורה" tab opens the website "מן חקנא" inside the app, for now (the owner's choice, 2026-12-14). Our own
@@ -759,9 +760,18 @@ function go(name, keepScroll = false) {
 // found in the table of contents; the library is for learning (the owner's wish, 2026-12-17).
 function openLibrary(atShelf = false) {
   const back = () => { openLibrary(true); };
-  const chok = () => { renderChok($('torah'), { il: settings.il, back: () => { openLibrary(); scrollTo(0, 0); } }); scrollTo(0, 0); };
+  const chok = chokScreen;
   const shelf = () => libraryShelf(id => { renderLibrary($('torah'), { open: id, back }); scrollTo(0, 0); }, { chok });
   renderTorah($('torah'), { il: settings.il, division: settings.siddur === 'tichlal' ? 'baladi' : 'shami', shelf, atShelf, chok });
+}
+// חק לישראל (app/chok), in the "תורה ולימוד" tab; its back button returns to the Torah reading.
+function chokScreen() {
+  renderChok($('torah'), { il: settings.il, back: () => { openLibrary(); scrollTo(0, 0); } });
+  scrollTo(0, 0);
+}
+// From the quick-access button on the home screen.
+function openChok() {
+  go('torah', false, chokScreen);
 }
 const TORAH_FROM_SITE = false;
 $('nav').onclick = e => {

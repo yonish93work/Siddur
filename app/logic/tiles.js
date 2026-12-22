@@ -11,7 +11,7 @@ import { dayInfo } from './calendar.js';
 
 export const FIXED = ['birkat', 'shaar', 'derech', 'shma'];
 export const FLEX = ['limud', 'chaim'];
-export const LAST = ['compass', 'all'];
+export const LAST = ['compass', 'chok']; // chok: חק לישראל of today (it took the place of 'כל התפילות', now the tab of that name)
 
 // [key, condition], in order of need.
 const SEASONAL = [

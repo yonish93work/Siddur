@@ -88,7 +88,7 @@ export async function libraryShelf(onOpen, { chok } = {}) {
     chok ? [el('h3', { textContent: 'לימוד יומי' }), el('div', { className: 'lb-cats' }, el('button', { type: 'button', onclick: chok }, 'חק לישראל של היום', el('small', { textContent: 'תורה, נביאים, כתובים, משנה, גמרא, זוהר, הלכה ומוסר' })))] : '',
     GROUPS.flatMap(g => [
       el('h3', { textContent: g.name }),
-      g.listen ? el('p', { className: 'lb-hint', textContent: 'ללימוד הניגון. כדי להתפלל: "תפילה" או "תוכן העניינים".' }) : '',
+      g.listen ? el('p', { className: 'lb-hint', textContent: 'ללימוד הניגון. כדי להתפלל: "תפילה" או "כל התפילות".' }) : '',
       el('div', { className: `lb-cats${g.listen ? ' lb-listen' : ''}` }, g.ids.map(id => cats.get(id)).filter(Boolean)
         .map(c => el('button', { type: 'button', onclick: () => onOpen(c.id) }, c.name, g.listen ? '' : el('small', { textContent: count(c) })))),
     ]),
