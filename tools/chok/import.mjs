@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parshiot, Locale } from '@hebcal/core';
+import { loadTargum, learnTargum, fixTargum, stats } from './targum.mjs';
 
 const REPO = 'Sivan22/otzaria-library';
 const COMMIT = 'd1106d9a66528dc3e39cf1ea0732782927d9f678'; // the version checked on 2026-12-22
@@ -58,7 +59,7 @@ const tree = await fetch(`https://api.github.com/repos/${REPO}/git/trees/${COMMI
 const files = tree.tree.filter(x => x.type === 'blob' && x.path.startsWith(DIR) && x.path.endsWith('.txt'));
 const byKey = new Map(files.map(f => [key(f.path.split('/').pop().replace(/^פרשת /, '').replace(/\.txt$/, '')), f]));
 mkdirSync(OUT, { recursive: true });
-const index = [];
+const index = [], books = [];
 for (const [i, p] of parshiot.entries()) {
   const name = Locale.gettext(p, 'he-x-NoNikud');
   const f = byKey.get(key(name));
@@ -67,9 +68,20 @@ for (const [i, p] of parshiot.entries()) {
     : await fetch(`https://raw.githubusercontent.com/${REPO}/${COMMIT}/${f.path.split('/').map(encodeURIComponent).join('/')}`).then(r => r.text());
   const days = parse(text);
   const id = String(i + 1).padStart(2, '0');
-  writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ name, days }));
+  books.push({ id, name, days });
   index.push({ id, name, book: BOOKS.find(b => f.path.includes(`/${b}/`)), days: days.map(d => d.name) });
   console.log(id, name, days.length, 'days', days.map(d => d.parts.length).join(','));
 }
+// The targum: first learn its words from the whole book, then put back the missing spaces (targum.mjs).
+await loadTargum();
+for (const b of books) for (const d of b.days) for (const p of d.parts) learnTargum(p.html);
+for (const b of books) {
+  for (const d of b.days) for (const p of d.parts) p.html = fixTargum(p.html);
+  writeFileSync(join(OUT, `${b.id}.json`), JSON.stringify({ name: b.name, days: b.days }));
+}
 writeFileSync(join(OUT, 'index.json'), JSON.stringify({ source: `${REPO}@${COMMIT.slice(0, 7)}`, list: index }));
 console.log(index.length, 'portions');
+console.log(`targum: ${stats.verses} of ${stats.spans} verses found in Sefaria, ${stats.byVerse} spaces from them; then split by Sefaria's words ${stats.sideBySide}, at a final letter ${stats.final}; left as they are ${[...stats.left.values()].reduce((a, b) => a + b, 0)} rare words`);
+// To check by eye: SPLITS=<n> [HOW=verse|sideBySide|final] shows n splits at random; LEFT=<n> the words left most often.
+if (process.env.SPLITS) { const all = stats.split.filter(s => !process.env.HOW || s[0] === process.env.HOW); for (let k = 0; k < +process.env.SPLITS && all.length; k++) { const [h, a, b] = all[Math.floor(Math.random() * all.length)]; console.log(h, a, '→', b); } }
+if (process.env.LEFT) console.log([...stats.left].sort((a, b) => b[1] - a[1]).slice(0, +process.env.LEFT).map(([w, n]) => `${w} ${n}`).join('\n'));

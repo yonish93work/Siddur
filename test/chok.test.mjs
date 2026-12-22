@@ -34,3 +34,18 @@ test('every day of five years: the portion of the coming Shabbat (the first of t
     }
   }
 });
+
+test('the targum: no words stuck together (the spaces lost in the source were put back, tools/chok/targum.mjs)', () => {
+  let words = 0;
+  for (const p of list) for (const d of read(`${p.id}.json`).days) for (const part of d.parts) for (const m of part.html.matchAll(/<span class="tg">([^<]*)<\/span>/g)) {
+    for (const w of m[1].split(/\s+/)) {
+      words++;
+      assert.doesNotMatch(w.replace(/[^א-ת]/g, ''), /[םןךףץ][א-ת]/, `${p.name} ${d.name}: "${w}"`); // a final letter ends a word
+    }
+    assert.doesNotMatch(m[1], /פפפ|ססס/, `${p.name} ${d.name}: a section mark`);
+  }
+  assert.ok(words > 100000, words);
+  // The verse the owner found (Genesis 48:7, ויחי, Tuesday).
+  const v = read('12.json').days[2].parts[0].html.normalize('NFC'); // the same order of vowel marks on both sides
+  for (const w of ['עָלַי רָחֵל', 'בְּעוֹד כְּרוּבָא', 'וּקְבָרִתַּהּ תַּמָּן', 'בֵּית לָחֶם']) assert.ok(v.includes(w.normalize('NFC')), w);
+});
