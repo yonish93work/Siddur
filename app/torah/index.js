@@ -142,8 +142,11 @@ export async function renderTorah(container, { il = true, division = 'baladi', s
   const saved = store.get();
   // Each new week opens on its portion; another portion chosen during the week stays until the week changes.
   const week = thisWeek(list, il)?.id ?? null, newWeek = week !== null && saved.week !== week;
-  const st = { id: (newWeek ? week : saved.id) ?? week ?? list[0].id, n: newWeek ? '1' : saved.n ?? '1', chazan: saved.chazan ?? '', view: ['read', 'both', 'clean'].includes(saved.view) ? saved.view : (innerWidth >= 700 ? 'both' : 'read'), stops: saved.stops ?? true, size: saved.size ?? 1.35, speed: saved.speed ?? 1, division: saved.division ?? division };
-  const save = () => store.set({ week, id: st.id, n: st.n, chazan: st.chazan, view: st.view, stops: st.stops, size: st.size, speed: st.speed, division: st.division });
+  // "קריאה", one column in large letters, on every device until another view is chosen (the owner, 2026-12-23). Before
+  // that a tablet opened by itself with two columns and kept it, so "both" counts only when it was chosen by a tap.
+  const view = ['read', 'clean'].includes(saved.view) || (saved.view === 'both' && saved.viewChosen) ? saved.view : 'read';
+  const st = { id: (newWeek ? week : saved.id) ?? week ?? list[0].id, n: newWeek ? '1' : saved.n ?? '1', chazan: saved.chazan ?? '', view, viewChosen: saved.viewChosen ?? false, stops: saved.stops ?? true, size: saved.size ?? 1.35, speed: saved.speed ?? 1, division: saved.division ?? division };
+  const save = () => store.set({ week, id: st.id, n: st.n, chazan: st.chazan, view: st.view, viewChosen: st.viewChosen, stops: st.stops, size: st.size, speed: st.speed, division: st.division });
 
   // the portion chooser: by book; a portion not copied yet cannot be chosen
   const have = new Set(list.filter(p => p.ready).map(p => p.id));
@@ -155,7 +158,7 @@ export async function renderTorah(container, { il = true, division = 'baladi', s
   pick.value = st.id;
   const chazanSel = el('select', { ariaLabel: 'חזן' });
   const chips = el('div', { className: 'tr-chips', role: 'group', ariaLabel: 'עלייה' });
-  const seg = (options, key) => el('div', { className: 'tr-seg', role: 'group' }, options.map(([v, t]) => el('button', { type: 'button', textContent: t, ariaPressed: String(st[key] === v), onclick: e => { st[key] = v; save(); [...e.target.parentElement.children].forEach(b => b.ariaPressed = String(b === e.target)); draw(); } })));
+  const seg = (options, key) => el('div', { className: 'tr-seg', role: 'group' }, options.map(([v, t]) => el('button', { type: 'button', textContent: t, ariaPressed: String(st[key] === v), onclick: e => { st[key] = v; if (key === 'view') st.viewChosen = true; save(); [...e.target.parentElement.children].forEach(b => b.ariaPressed = String(b === e.target)); draw(); } })));
   const divSeg = el('div', { className: 'tr-seg', role: 'group', ariaLabel: 'חלוקת העליות' }, [['baladi', 'בסת"י'], ['shami', 'חומש']].map(([v, t]) =>
     el('button', { type: 'button', textContent: t, title: v === 'baladi' ? 'חלוקת העליות של בני בלדי' : 'חלוקת העליות כבחומש, כמנהג השאמי', ariaPressed: String(st.division === v), onclick: e => {
       st.division = v; save(); [...divSeg.children].forEach(b => b.ariaPressed = String(b === e.currentTarget)); loadPortion();
