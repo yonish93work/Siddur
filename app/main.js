@@ -812,8 +812,16 @@ function setupUpdates() {
     };
     offerUpdate = offer;
     offer();
-    reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', e => { if (e.target.state === 'installed') offer(); }));
     const check = () => reg.update().catch(() => {});
+    // 'redundant' while installing: it failed (the website still gave an old file, sw.js), so it is tried again soon.
+    const watch = w => w?.addEventListener('statechange', () => {
+      if (w.state === 'installed') offer();
+      else if (w.state === 'redundant' && !installed.has(w)) setTimeout(check, 60 * 1000);
+      if (w.state === 'installed') installed.add(w);
+    });
+    const installed = new WeakSet();
+    watch(reg.installing); // it may have begun before this line
+    reg.addEventListener('updatefound', () => watch(reg.installing));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(); offer(); } });
     setInterval(check, 30 * 60 * 1000);
   }).catch(console.error);

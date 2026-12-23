@@ -4,6 +4,14 @@ const VERSION = '__VERSION__';
 const FILES = __FILES__; // [address, fingerprint]
 const CACHE = `siddur-${VERSION}`;
 
+// GitHub's servers ignore the "?v=" and may give the previous file for some minutes after a new version is published.
+// Such a file, kept under the new name, left a tablet on the old version for good (2026-12-23). So every file is
+// checked against its fingerprint; when one does not match, the installation stops and is tried again later (main.js).
+async function isRight(res, hash) {
+  const d = await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer());
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').startsWith(hash);
+}
+
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
   const old = (await caches.keys()).filter(k => k.startsWith('siddur-') && k !== CACHE);
@@ -11,10 +19,11 @@ self.addEventListener('install', event => event.waitUntil((async () => {
     const key = `${url}?v=${hash}`;
     // A file that did not change (the 13MB PDF, for example) is copied from the previous version, not downloaded again.
     let res = await cache.match(key);
-    if (res) continue;
-    for (const k of old) { res = await (await caches.open(k)).match(key); if (res) break; }
+    if (res) continue; // checked before it was kept
+    for (const k of old) { res = await (await caches.open(k)).match(key); if (res && await isRight(res, hash)) break; res = null; }
     res ??= await fetch(key, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    if (!await isRight(res, hash)) throw new Error(`${url}: not the new file yet`);
     await cache.put(key, res);
   }
 })()));
